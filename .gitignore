@@ -11,3 +11,5 @@ electron/win32-x64
 electron/darwin-x64
 electron/linux-x64
 *.{nsi,iss}
+promo-video/node_modules
+promo-video/out
