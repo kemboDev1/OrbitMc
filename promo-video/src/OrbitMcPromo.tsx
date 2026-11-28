@@ -117,7 +117,7 @@ const Scene1Hook: React.FC = () => {
               maxWidth: 1220,
             }}
           >
-            Telegram Speed. Discord Structure.{' '}
+            Instant Flow. Living Communities.{' '}
             <span
               style={{
                 background: 'linear-gradient(90deg, #ff5b2e, #ffbe6b, #9d8cff, #56ccf2)',
@@ -125,7 +125,7 @@ const Scene1Hook: React.FC = () => {
                 WebkitTextFillColor: 'transparent',
               }}
             >
-              Built to Sell.
+              Crafted to Connect.
             </span>
           </h1>
         </div>
