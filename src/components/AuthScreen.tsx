@@ -4,14 +4,15 @@ import { enterDemoWorkspace, register, resendConfirmation, resetPassword, signIn
 import { AppError } from '../data/errors';
 import { Icon } from './Icons';
 import { BrandMark } from './BrandMark';
-import { useI18n, language } from '../i18n';
+import { useI18n } from '../i18n';
+import { LanguageSelect } from './LanguageSelect';
 import { Modal } from './Modal';
 import { tell } from './Toast';
 
 export { BrandMark };
 
 export function AuthScreen({ onDone, onCancel, initial = 'signin' }: { onDone: () => void; onCancel?: () => void; initial?: 'signin' | 'signup' }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [mode, setMode] = useState(initial);
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -125,9 +126,7 @@ export function AuthScreen({ onDone, onCancel, initial = 'signin' }: { onDone: (
             <div className="auth-mobile-brand"><BrandMark /><span>ORBITMC</span></div>
             <div className="auth-locale">
               {onCancel && <button type="button" className="lang-chip auth-back" onClick={onCancel}><Icon name="back" size={13} /> {t('backToApp')}</button>}
-              <button type="button" className={`lang-chip ${lang === 'en' ? 'selected' : ''}`} onClick={() => language.set('en')}>EN</button>
-              <button type="button" className={`lang-chip ${lang === 'ru' ? 'selected' : ''}`} onClick={() => language.set('ru')}>RU</button>
-              <button type="button" className={`lang-chip ${lang === 'uz' ? 'selected' : ''}`} onClick={() => language.set('uz')}>UZ</button>
+              <LanguageSelect variant="pill" />
             </div>
           </div>
 

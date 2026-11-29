@@ -1,5 +1,5 @@
 export type ID = string;
-export type Lang = 'en' | 'ru' | 'uz';
+export type { Lang } from '../i18n/languages';
 export type Presence = 'online' | 'idle' | 'dnd' | 'offline';
 export type AuraTier = 'ember' | 'flare' | 'nova';
 export type Role = 'owner' | 'mod' | 'member';

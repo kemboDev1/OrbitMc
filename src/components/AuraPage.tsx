@@ -14,6 +14,8 @@ import { tell } from './Toast';
 const plans: AuraTier[] = ['ember', 'flare', 'nova'];
 
 const PROVIDER_LABELS: Record<PaymentProvider, string> = {
+  visa: 'Visa',
+  unionpay: 'UnionPay',
   stripe: 'Stripe (Card)',
   lemonsqueezy: 'LemonSqueezy',
   click: 'Click (UZ)',

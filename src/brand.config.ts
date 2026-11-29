@@ -1,6 +1,6 @@
 import type { AuraTier } from './data/types';
 
-export type PaymentProvider = 'stripe' | 'lemonsqueezy' | 'click' | 'payme';
+export type PaymentProvider = 'visa' | 'unionpay' | 'stripe' | 'lemonsqueezy' | 'click' | 'payme';
 
 export interface SparksPack {
   id: 'pack_250' | 'pack_750' | 'pack_2000';
@@ -21,7 +21,7 @@ export const BRAND_CONFIG = {
   defaultAccent: '#ff5b2e',
   payments: {
     /** Flip enabled providers to display them in Checkout & Top-Up modals. */
-    providers: ['stripe', 'lemonsqueezy', 'click', 'payme'] as PaymentProvider[],
+    providers: ['visa', 'unionpay', 'stripe', 'lemonsqueezy', 'click', 'payme'] as PaymentProvider[],
     uzsPerUsd: 12850,
   },
   sparksPacks: [

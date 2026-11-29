@@ -1,4 +1,4 @@
-import { useI18n, language } from '../i18n';
+import { useI18n } from '../i18n';
 import { themeMode } from '../lib/prefs';
 import { LandingHero } from './LandingHero';
 import { LandingFeatures } from './LandingFeatures';
@@ -8,9 +8,10 @@ import { DownloadSection } from './DownloadSection';
 import { LandingSafety } from './LandingSafety';
 import { Icon } from './Icons';
 import { BrandMark } from './AuthScreen';
+import { LanguageSelect } from './LanguageSelect';
 
 export function LandingPage({ onEnter }: { onEnter: () => void }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const theme = themeMode.use();
 
   return <main className="landing-page">
@@ -20,11 +21,7 @@ export function LandingPage({ onEnter }: { onEnter: () => void }) {
         <a href="#features">{t('landingFeaturesNav')}</a><a href="#plans">{t('aura')}</a><a href="#install">{t('landingInstallNav')}</a>
       </nav>
       <div className="landing-nav-actions">
-        <div className="landing-language" aria-label={t('landingLanguage')}>
-          <button className={lang === 'en' ? 'selected' : ''} onClick={() => language.set('en')}>EN</button>
-          <button className={lang === 'ru' ? 'selected' : ''} onClick={() => language.set('ru')}>RU</button>
-          <button className={lang === 'uz' ? 'selected' : ''} onClick={() => language.set('uz')}>UZ</button>
-        </div>
+        <LanguageSelect variant="pill" />
         <button className="landing-icon-button" aria-label={t('landingThemeToggle')} title={t('landingThemeToggle')} onClick={() => themeMode.set(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17}/></button>
         <button className="landing-signin" onClick={onEnter}>{t('signIn')}</button>
       </div>

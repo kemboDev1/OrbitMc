@@ -49,12 +49,12 @@ Deno.serve(async (req: Request) => {
     tier?: "ember" | "flare" | "nova";
     cycle?: "month" | "year";
     packId?: string;
-    provider?: "stripe" | "lemonsqueezy" | "click" | "payme";
+    provider?: "visa" | "unionpay" | "stripe" | "lemonsqueezy" | "click" | "payme";
     returnUrl?: string;
   };
 
-  const provider = body.provider ?? "stripe";
-  if (!["stripe", "lemonsqueezy", "click", "payme"].includes(provider)) {
+  const provider = body.provider ?? "visa";
+  if (!["visa", "unionpay", "stripe", "lemonsqueezy", "click", "payme"].includes(provider)) {
     return json({ error: "Unsupported payment provider" }, 400);
   }
 
@@ -101,7 +101,24 @@ Deno.serve(async (req: Request) => {
   if (insertErr || !order) return json({ error: "Could not initialize order" }, 500);
   const orderId = order.id as string;
 
-  if (provider === "stripe") {
+  if (provider === "visa") {
+    const visaUrl = Deno.env.get("VISA_CHECKOUT_URL");
+    if (visaUrl) {
+      const url = `${visaUrl}?order_id=${encodeURIComponent(orderId)}&amount_cents=${amountCents}&return_url=${encodeURIComponent(safeReturnUrl)}`;
+      return json({ mode: "live", provider, orderId, url });
+    }
+  }
+
+  if (provider === "unionpay") {
+    const unionUrl = Deno.env.get("UNIONPAY_CHECKOUT_URL");
+    if (unionUrl) {
+      const url = `${unionUrl}?order_id=${encodeURIComponent(orderId)}&amount_cents=${amountCents}&return_url=${encodeURIComponent(safeReturnUrl)}`;
+      return json({ mode: "live", provider, orderId, url });
+    }
+    return json({ mode: "unconfigured", provider, orderId });
+  }
+
+  if (provider === "stripe" || provider === "visa") {
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) return json({ mode: "unconfigured", provider, orderId });
     const params = new URLSearchParams();

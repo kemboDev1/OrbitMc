@@ -538,7 +538,7 @@ const Scene5MonetizeCTA: React.FC = () => {
           Orbit+ Subscriptions &amp; Credits Checkout
         </h2>
         <p style={{ margin: 0, fontSize: 26, color: '#9fa6be' }}>
-          Server-verified Supabase Edge Functions · White-Label Config · Multi-Language (EN / RU / UZ)
+          Server-verified Supabase Edge Functions · White-Label Config · 12 Global Languages
         </p>
       </div>
 
@@ -580,7 +580,7 @@ const Scene5MonetizeCTA: React.FC = () => {
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, justifyContent: 'center' }}>
-          {['Stripe', 'LemonSqueezy', 'Click', 'Payme', 'Supabase Storage', 'PWA + Electron', 'EN · RU · UZ'].map((tag) => (
+          {['Visa', 'UnionPay', 'Stripe', 'LemonSqueezy', 'Click', 'Payme', 'PWA + Desktop', '12+ Languages'].map((tag) => (
             <span
               key={tag}
               style={{

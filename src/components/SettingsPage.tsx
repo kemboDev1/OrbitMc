@@ -10,7 +10,8 @@ import { fetchPublicProfileDetails } from '../data/cloud';
 import { db } from '../data/db';
 import { prefs, themeMode } from '../lib/prefs';
 import { processAndUploadImage } from '../lib/storage';
-import { useI18n, language } from '../i18n';
+import { useI18n } from '../i18n';
+import { LanguageSelect } from './LanguageSelect';
 import { installApp, installPrompt, isStandalone } from '../lib/pwa';
 import { isDesktop } from '../lib/electron';
 import { askNotify } from '../lib/notify';
@@ -339,7 +340,7 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
         <section className="settings-section" id="appearance"><div className="settings-section-head"><span className="section-index">02</span><div><h2>{t('appearance')}</h2><p>{t('appearanceHint')}</p></div></div>
           <div className="setting-row"><div><b>{t('theme')}</b><p>{t('themeSystem')}</p></div><div className="theme-choice">{(['system', 'dark', 'light'] as const).map((theme) => <button key={theme} className={`theme-option ${currentTheme === theme ? 'selected' : ''}`} onClick={() => themeMode.set(theme)}><span className={`theme-swatch swatch-${theme}`}><i /><i /></span><small>{t(theme === 'system' ? 'system' : theme === 'dark' ? 'dark' : 'light')}</small></button>)}</div></div>
           <div className="setting-row"><div><b>{t('accent')}</b><p>{t('accentDefault')}</p></div><div className="color-swatches"><button className={`color-dot sado-dot ${!accent ? 'selected' : ''}`} title={t('accentDefault')} onClick={() => setA('')} />{ACCENTS.slice(1).map((c) => <button key={c} className={`color-dot ${accent === c ? 'selected' : ''}`} title={c} style={{ '--swatch': c } as React.CSSProperties} onClick={() => setA(c)} />)}</div></div>
-          <div className="setting-row"><div><b>{t('language')}</b><p>{t('english')} · {t('russian')} · {t('uzbek')}</p></div><div className="segmented-choice lang-setting"><button className={lang === 'en' ? 'selected' : ''} onClick={() => language.set('en')}>EN</button><button className={lang === 'ru' ? 'selected' : ''} onClick={() => language.set('ru')}>RU</button><button className={lang === 'uz' ? 'selected' : ''} onClick={() => language.set('uz')}>UZ</button></div></div>
+          <div className="setting-row"><div><b>{t('language')}</b><p>English · O‘zbekcha · Русский · +9</p></div><LanguageSelect variant="settings" /></div>
           <div className="setting-row"><div><b>{t('layout')}</b><p>{t('messageHint')}</p></div><select className="sort-select" value={pr.layout} onChange={(e) => prefs.set({ layout: e.target.value as typeof pr.layout })}><option value="auto">{t('autoLayout')}</option><option value="bubbles">{t('bubbles')}</option><option value="stream">{t('stream')}</option></select></div>
           <div className="setting-row"><div><b>{t('preferences')}</b><p>{t('cozy')} · {t('compact')}</p></div><div className="segmented-choice"><button className={pr.density === 'cozy' ? 'selected' : ''} onClick={() => prefs.set({ density: 'cozy' })}>{t('cozy')}</button><button className={pr.density === 'compact' ? 'selected' : ''} onClick={() => prefs.set({ density: 'compact' })}>{t('compact')}</button></div></div>
         </section>
