@@ -21,7 +21,7 @@ export const BRAND_CONFIG = {
   defaultAccent: '#ff5b2e',
   payments: {
     /** Flip enabled providers to display them in Checkout & Top-Up modals. */
-    providers: ['visa', 'unionpay', 'stripe', 'lemonsqueezy', 'click', 'payme'] as PaymentProvider[],
+    providers: ['visa', 'unionpay'] as PaymentProvider[],
     uzsPerUsd: 12850,
   },
   sparksPacks: [
