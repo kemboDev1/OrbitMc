@@ -207,11 +207,11 @@ function toUser(row: ProfileRow, previous?: User): User {
     xpMilestonesClaimed: previous?.xpMilestonesClaimed ?? saved?.xpMilestonesClaimed ?? [],
     aura: row.aura_tier && row.aura_renews_at
       ? {
-          tier: row.aura_tier,
-          cycle: row.aura_cycle ?? 'month',
-          since: new Date(row.created_at).getTime(),
-          renews: new Date(row.aura_renews_at).getTime(),
-        }
+        tier: row.aura_tier,
+        cycle: row.aura_cycle ?? 'month',
+        since: new Date(row.created_at).getTime(),
+        renews: new Date(row.aura_renews_at).getTime(),
+      }
       : (previous?.aura ?? saved?.aura ?? null),
     sparks: previous?.sparks ?? 300,
     inventory: previous?.inventory ?? [],
@@ -623,7 +623,10 @@ export async function updateRemoteProfile(userId: string, values: { name?: strin
   if (values.presence !== undefined) update.presence = values.presence;
   if (values.statusText !== undefined) update.status_text = values.statusText;
   const { data, error } = await client.from('profiles').update(update).eq('id', userId).select('*').single();
-  if (error || !data) throw new AppError('err.profileUpdateFailed');
+  if (error || !data) {
+    console.error('[updateRemoteProfile]', error);
+    throw new AppError('err.profileUpdateFailed');
+  }
   const row = data as ProfileRow;
   db.transaction((state) => { state.users[userId] = toUser(row, state.users[userId]); });
 }
@@ -634,7 +637,10 @@ export async function setRemoteBirthday(userId: string, birthDate?: string, visi
     next_birth_date: birthDate === undefined ? null : (birthDate || ''),
     next_visible: visible === undefined ? null : visible,
   });
-  if (error && error.code !== 'PGRST202') throw new AppError('err.profileUpdateFailed');
+  if (error && error.code !== 'PGRST202') {
+    console.error('[setRemoteBirthday]', error);
+    throw new AppError('err.profileUpdateFailed');
+  }
   db.transaction((state) => {
     const u = state.users[userId];
     if (!u) return;

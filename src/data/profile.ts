@@ -24,10 +24,10 @@ export async function updateProfile(userId: string, input: {
   const bio = validateBio(input.bio);
   const currentUser = db.get().users[userId];
   if (!currentUser || currentUser.bot) throw new AppError('err.notMember');
-  if (input.avatar !== undefined && input.avatar !== null && !isStorageMediaUrl(input.avatar) && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(input.avatar) || input.avatar.length > LIMITS.imageChars)) {
+  if (input.avatar !== undefined && input.avatar !== null && !isStorageMediaUrl(input.avatar) && (!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(input.avatar) || input.avatar.length > LIMITS.imageChars)) {
     throw new AppError('err.imgBig');
   }
-  if (input.banner !== undefined && input.banner !== null && !isStorageMediaUrl(input.banner) && !input.banner.startsWith('grad:') && !input.banner.startsWith('frame:') && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(input.banner) || input.banner.length > LIMITS.imageChars)) throw new AppError('err.imgBig');
+  if (input.banner !== undefined && input.banner !== null && !isStorageMediaUrl(input.banner) && !input.banner.startsWith('grad:') && !input.banner.startsWith('frame:') && (!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(input.banner) || input.banner.length > LIMITS.imageCharsAura)) throw new AppError('err.imgBig');
   if (input.profileStroke !== undefined && input.profileStroke !== null && !/^#[0-9a-f]{6}$/i.test(input.profileStroke)) throw new AppError('err.badText');
   const tags = (input.profileTags ?? currentUser?.profileTags ?? []).map((tag) => tag.trim().replace(/\s+/g, ' ')).filter(Boolean);
   if (tags.length > 5 || tags.some((tag) => tag.length > 20 || !/^[\p{L}\p{N} _-]+$/u.test(tag))) throw new AppError('err.badText');
@@ -65,7 +65,7 @@ export async function updateProfile(userId: string, input: {
       if (input.profileTags !== undefined) u.profileTags = tags;
       if (input.profileTemplate !== undefined) u.profileTemplate = input.profileTemplate;
     });
-    if (input.birthday !== undefined || input.birthdayVisible !== undefined) {
+    if ((input.birthday && input.birthday !== currentUser.birthday) || (input.birthday === '' && currentUser.birthday) || (input.birthdayVisible !== undefined && input.birthdayVisible !== currentUser.birthdayVisible)) {
       await setRemoteBirthday(userId, input.birthday, input.birthdayVisible);
     }
     return;
