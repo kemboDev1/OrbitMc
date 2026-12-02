@@ -43,7 +43,7 @@ export function bannerStyleFor(user: User, overrideBanner?: string): React.CSSPr
     const found = BANNER_GRADIENTS.find((g) => g.id === b);
     if (found) return { background: found.css };
   }
-  if (b && b.startsWith('data:image/')) {
+  if (b && (b.startsWith('data:image/') || /^https?:\/\//i.test(b))) {
     return { backgroundImage: `url(${b})`, backgroundSize: 'cover', backgroundPosition: 'center' };
   }
   if (user.frame) {
