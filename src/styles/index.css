@@ -316,7 +316,7 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 .member-row > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
 .member-row b { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .member-row small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
-.profile-cover { height: 94px; background: linear-gradient(130deg, color-mix(in srgb, hsl(var(--cover-hue) 56% 48%) 56%, var(--side)), var(--raised)); }
+.profile-cover { height: 112px; background: linear-gradient(130deg, color-mix(in srgb, hsl(var(--cover-hue) 56% 48%) 56%, var(--side)), var(--raised)); background-size: cover; background-position: center; background-repeat: no-repeat; }
 .profile-aside-card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 16px 18px; text-align: center; }
 .profile-aside-card > .avatar-wrap { margin-top: -28px; border: 4px solid var(--side); border-radius: 50%; }
 .profile-aside-card h2 { margin: 9px 0 1px; font-size: 14px; }
@@ -329,7 +329,7 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 /* Image and control system */
 .avatar-wrap { position: relative; display: inline-flex; width: fit-content; flex: 0 0 auto; border-radius: 50%; }
 .avatar { display: grid; place-items: center; overflow: hidden; flex: 0 0 auto; border-radius: 50%; background: var(--raised); color: #fff; font-weight: 650; letter-spacing: -.04em; -webkit-user-select: none; user-select: none; }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .avatar-xs { width: 22px; height: 22px; font-size: 8px; }.avatar-sm { width: 31px; height: 31px; font-size: 10px; }.avatar-md { width: 37px; height: 37px; font-size: 12px; }.avatar-lg { width: 49px; height: 49px; font-size: 16px; }.avatar-xl { width: 68px; height: 68px; font-size: 21px; }
 .avatar-blank { color: var(--muted); }
 .avatar-framed { position: relative; isolation: isolate; padding: 3px; border: 0; border-radius: 50%; box-shadow: 0 0 14px color-mix(in srgb, var(--frame-a) 38%, transparent); transition: transform .2s ease, box-shadow .2s ease; }
@@ -560,7 +560,7 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 
 /* Account popover */
 .menu-dismiss { position: fixed; z-index: 29; inset: 0; border: 0; background: transparent; }.account-popover { position: fixed; z-index: 30; right: 15px; top: 67px; width: min(270px, calc(100vw - 24px)); padding: 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); box-shadow: var(--shadow); animation: modal-in .15s ease-out; }.account-popover-head { display: flex; align-items: center; gap: 8px; padding: 4px 5px 10px; border-bottom: 1px solid var(--line-soft); }.account-popover-head > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }.account-popover-head b { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }.account-popover-head small { color: var(--muted); font-size: 8px; }.account-plan { display: inline-flex; align-items: center; gap: 3px; color: var(--aura); font: 7px 'JetBrains Mono', monospace; }.presence-picker { display: flex; flex-direction: column; gap: 1px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }.presence-picker > span { padding: 2px 6px 5px; color: var(--faint); font-size: 8px; }.presence-picker button, .account-popover-links button { display: flex; min-height: 30px; align-items: center; gap: 7px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); text-align: left; font-size: 9px; }.presence-picker button:hover, .presence-picker button.active, .account-popover-links button:hover { background: var(--raised); color: var(--ink); }.presence-picker button > svg { margin-left: auto; color: var(--accent); }.account-popover-links { display: flex; flex-direction: column; padding-top: 6px; }.account-popover-links button svg { color: var(--muted); }.account-popover-links .signout-action { color: var(--danger); }.account-popover-links .signout-action svg { color: var(--danger); }.account-popover-links .signout-action:hover { background: color-mix(in srgb, var(--danger) 7%, transparent); }
-.new-chat-list { display: flex; max-height: 45vh; flex-direction: column; gap: 2px; overflow-y: auto; }.new-chat-contact > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }.new-chat-contact b { font-size: 10px; }.new-chat-contact small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 8px; }.new-chat-contact > svg { color: var(--faint); }.new-chat-contact[hidden] { display: none; }.modal-demo-note { margin: 10px 0 0; color: var(--faint); font-size: 8px; line-height: 1.5; }.profile-modal-card { display: flex; flex-direction: column; align-items: center; text-align: center; }.profile-modal-cover { width: calc(100% + 34px); height: 70px; margin: -14px -17px 0; background: linear-gradient(135deg, color-mix(in srgb, hsl(var(--cover-hue) 50% 45%) 55%, var(--panel)), var(--raised)); }.profile-modal-card > .avatar-wrap { margin-top: -30px; border: 4px solid var(--panel); border-radius: 50%; }.profile-modal-card h2 { margin: 8px 0 1px; font-size: 14px; }.profile-modal-card p { margin: 3px 0 10px; color: var(--muted); font-size: 9px; }.profile-modal-card p:nth-of-type(2) { max-width: 280px; line-height: 1.5; }.profile-modal-card .btn { margin-top: 4px; }
+.new-chat-list { display: flex; max-height: 45vh; flex-direction: column; gap: 2px; overflow-y: auto; }.new-chat-contact > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }.new-chat-contact b { font-size: 10px; }.new-chat-contact small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 8px; }.new-chat-contact > svg { color: var(--faint); }.new-chat-contact[hidden] { display: none; }.modal-demo-note { margin: 10px 0 0; color: var(--faint); font-size: 8px; line-height: 1.5; }.profile-modal-card { display: flex; flex-direction: column; align-items: center; text-align: center; }.profile-modal-cover { width: calc(100% + 34px); height: 108px; margin: -14px -17px 0; background: linear-gradient(135deg, color-mix(in srgb, hsl(var(--cover-hue) 50% 45%) 55%, var(--panel)), var(--raised)); background-size: cover; background-position: center; background-repeat: no-repeat; }.profile-modal-card > .avatar-wrap { margin-top: -30px; border: 4px solid var(--panel); border-radius: 50%; }.profile-modal-card h2 { margin: 8px 0 1px; font-size: 14px; }.profile-modal-card p { margin: 3px 0 10px; color: var(--muted); font-size: 9px; }.profile-modal-card p:nth-of-type(2) { max-width: 280px; line-height: 1.5; }.profile-modal-card .btn { margin-top: 4px; }
 
 @media (max-width: 1090px) {
   .app-shell { grid-template-columns: 60px 244px minmax(0, 1fr); }
@@ -1220,7 +1220,7 @@ button, a { transition-duration: .18s; }
 
 /* Profile Showcase Banner in Settings */
 .profile-showcase-banner { position: relative; margin-bottom: 18px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); transition: box-shadow .22s ease, border-color .22s ease, background .22s ease; }
-.profile-showcase-cover { height: 74px; background: linear-gradient(125deg, color-mix(in srgb, hsl(var(--cover-hue) 62% 48%) 55%, var(--panel)), color-mix(in srgb, var(--accent) 26%, var(--raised))); transition: height .22s ease; }
+.profile-showcase-cover { height: 118px; background: linear-gradient(125deg, color-mix(in srgb, hsl(var(--cover-hue) 62% 48%) 55%, var(--panel)), color-mix(in srgb, var(--accent) 26%, var(--raised))); background-size: cover; background-position: center; background-repeat: no-repeat; transition: height .22s ease; }
 .profile-showcase-body { display: flex; align-items: flex-end; gap: 14px; padding: 0 18px 16px; margin-top: -26px; }
 .profile-showcase-body > .avatar-wrap { border: 4px solid var(--bg); border-radius: 50%; transition: box-shadow .22s ease, border-color .22s ease; }
 
@@ -1242,7 +1242,7 @@ button, a { transition-duration: .18s; }
 .tpl-frame .profile-showcase-cover,
 .tpl-frame .profile-modal-cover,
 .tpl-frame .profile-cover {
-  height: 92px;
+  height: 132px;
   border-bottom: 2px solid color-mix(in srgb, var(--accent) 50%, var(--line));
 }
 .tpl-frame .avatar-wrap {

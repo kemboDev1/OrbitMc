@@ -44,7 +44,12 @@ export function bannerStyleFor(user: User, overrideBanner?: string): React.CSSPr
     if (found) return { background: found.css };
   }
   if (b && (b.startsWith('data:image/') || /^https?:\/\//i.test(b))) {
-    return { backgroundImage: `url(${b})`, backgroundSize: 'cover', backgroundPosition: 'center' };
+    return {
+      backgroundImage: `url(${b})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center center',
+      backgroundRepeat: 'no-repeat',
+    };
   }
   if (user.frame) {
     const frame = db.get().listings[user.frame]?.frame;
@@ -62,6 +67,7 @@ export function bannerStyleFor(user: User, overrideBanner?: string): React.CSSPr
 
 export function bannerMotionClassFor(user: User, overrideBanner?: string): string {
   const b = overrideBanner !== undefined ? overrideBanner : user.banner;
+  if (b && !b.startsWith('frame:')) return '';
   const frameId = b?.startsWith('frame:') ? b.slice(6) : user.frame;
   const frame = frameId ? db.get().listings[frameId]?.frame : undefined;
   const motion = frameMotionClass(frame);
