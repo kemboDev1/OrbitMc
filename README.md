@@ -5,6 +5,7 @@ A multi-language (**EN / RU / UZ**), installable community & messaging SaaS plat
 ## Core Highlights
 
 - **Direct Messages & Hubs:** Replies, inline edit/delete, pin/unpin, reactions, rich formatting (`**bold**`, `` `code` ``, `||spoiler||`), polls, YouTube card embeds, voice recordings, per-contact display nicknames, and collapsible Hub Rooms panel.
+- **Account Security:** Login history with device/browser and sign-in activity, per-device sign-out (realtime, with reconnect fallback), and password changes with current-password verification.
 - **Supabase Storage Media Pipeline:** Authenticated CDN uploads (`uploads` bucket) for voice messages, images, GIFs, avatars, and profile banners — with automatic local fallback in Demo mode.
 - **Monetization Ready:** Server-verified **Orbit+** subscriptions (`ember`, `flare`, `nova`) and **Orbit Credits** top-up packs backed by `billing_orders`, `create-checkout`, and `billing-webhook` Supabase Edge Functions (Stripe, LemonSqueezy, Click, Payme).
 - **Creator Asset Shop & Profile Flex:** Build custom color themes, animated conic/linear/radial avatar rings (`spin`, `shimmer`, `pulse`), and sticker/vector packs; gift items; earn OrbitXP & automatic 50/100 XP milestone rewards.

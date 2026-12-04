@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { BellOff, Clock, Crown, Mic, PanelLeftClose, PanelLeftOpen, Smile, Sparkles, Square, Trash2, Video } from 'lucide-react';
 import type { DB, Message, User } from '../data/types';
 import { addReaction, canDeleteMessageForEveryone, canPostInChannel, deleteMessage, editMessage, loadOlderMessages, parseDM, pinMessage, sendMessage, setUserBlocked, startDM, updateRead, votePoll } from '../data/chat';
@@ -37,6 +38,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const [attachOpen, setAttachOpen] = useState(false);
   const [emojiTab, setEmojiTab] = useState<'vectors' | 'emoji'>('vectors');
   const [moreFor, setMoreFor] = useState<string | null>(null);
+  const [messageMenuPosition, setMessageMenuPosition] = useState<{ left: number; top: number } | null>(null);
   const [activeMsgId, setActiveMsgId] = useState<string | null>(null);
   const [membersOpen, setMembersOpen] = useState(false);
   const [pinnedOpen, setPinnedOpen] = useState(false);
@@ -80,6 +82,8 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const imageRef = useRef<HTMLInputElement>(null);
   const gifRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLInputElement>(null);
+  const messageMenuAnchorRef = useRef<HTMLButtonElement | null>(null);
+  const messageMenuHeightRef = useRef(0);
 
   const dm = channel ? parseDM(channel) : null;
   const otherId = dm?.find((id) => id !== user.id) ?? user.id;
@@ -372,6 +376,44 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const onReaction = async (msg: Message, emoji: string) => { try { await addReaction(msg.ch, msg.id, user.id, emoji); } catch (err) { report(err); } };
   const onPin = async (msg: Message) => { try { await pinMessage(msg.ch, msg.id, user.id); setMoreFor(null); } catch (err) { report(err); } };
   const onDelete = async () => { if (!confirmDelete) return; try { if (confirmDeleteEveryone && canDeleteMessageForEveryone(confirmDelete.ch, confirmDelete, user.id)) await deleteMessage(confirmDelete.ch, confirmDelete.id, user.id); else hideMessage(user.id, confirmDelete.ch, confirmDelete.id); } catch (err) { report(err); } finally { setConfirmDelete(null); setConfirmDeleteEveryone(false); } };
+  const getMessageMenuPosition = (button: HTMLButtonElement, height: number) => {
+    const rect = button.getBoundingClientRect();
+    const width = 175;
+    const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+    const below = rect.bottom + 6;
+    const top = below + height <= window.innerHeight - 8 ? below : Math.max(8, rect.top - height - 6);
+    return { left, top };
+  };
+  const toggleMessageMenu = (event: ReactMouseEvent<HTMLButtonElement>, msg: Message) => {
+    const key = `m:${msg.id}`;
+    if (moreFor === key) {
+      setMoreFor(null);
+      setMessageMenuPosition(null);
+      messageMenuAnchorRef.current = null;
+      return;
+    }
+    const isMine = msg.by === user.id;
+    const itemCount = 3 + (msg.text ? 1 : 0) + (isMine && msg.text ? 1 : 0);
+    messageMenuHeightRef.current = itemCount * 31 + 8;
+    messageMenuAnchorRef.current = event.currentTarget;
+    setMessageMenuPosition(getMessageMenuPosition(event.currentTarget, messageMenuHeightRef.current));
+    setMoreFor(key);
+  };
+
+  useEffect(() => {
+    if (!moreFor?.startsWith('m:')) return;
+    const reposition = () => {
+      const anchor = messageMenuAnchorRef.current;
+      if (anchor?.isConnected) setMessageMenuPosition(getMessageMenuPosition(anchor, messageMenuHeightRef.current));
+    };
+    const scroller = scrollRef.current;
+    window.addEventListener('resize', reposition);
+    scroller?.addEventListener('scroll', reposition, { passive: true });
+    return () => {
+      window.removeEventListener('resize', reposition);
+      scroller?.removeEventListener('scroll', reposition);
+    };
+  }, [moreFor]);
   const quote = (msg: Message) => { setReply(msg.id); setMoreFor(null); textareaRef.current?.focus(); };
   const jumpTo = (id: string) => { document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
 
@@ -540,9 +582,9 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
               </>}
               {Object.keys(msg.reactions).length > 0 && <div className="reactions">{Object.entries(msg.reactions).map(([emoji, ids]) => <button key={emoji} className={`reaction ${ids.includes(user.id) ? 'reacted' : ''}`} onClick={() => { void onReaction(msg, emoji); }}><span>{emoji}</span><small>{ids.length}</small></button>)}<button className="reaction-add" aria-label={t('react')} onClick={() => setMoreFor(moreFor === `r:${msg.id}` ? null : `r:${msg.id}`)}><Icon name="plus" size={12} /></button></div>}
             </div>
-            {!editId && <div className="message-actions"><button className="action-tiny" aria-label={t('react')} title={t('react')} onClick={(e) => { e.stopPropagation(); setMoreFor(moreFor === `r:${msg.id}` ? null : `r:${msg.id}`); }}><Icon name="smile" size={14} /></button><button className="action-tiny" aria-label={t('reply')} title={t('reply')} onClick={() => quote(msg)}><Icon name="reply" size={14} /></button><button className="action-tiny" aria-label={t('more')} title={t('more')} onClick={(e) => { e.stopPropagation(); setMoreFor(moreFor === `m:${msg.id}` ? null : `m:${msg.id}`); }}><Icon name="more" size={14} /></button>
+            {!editId && <div className="message-actions"><button className="action-tiny" aria-label={t('react')} title={t('react')} onClick={(e) => { e.stopPropagation(); setMoreFor(moreFor === `r:${msg.id}` ? null : `r:${msg.id}`); }}><Icon name="smile" size={14} /></button><button className="action-tiny" aria-label={t('reply')} title={t('reply')} onClick={() => quote(msg)}><Icon name="reply" size={14} /></button><button className="action-tiny" aria-label={t('more')} title={t('more')} onClick={(e) => { e.stopPropagation(); toggleMessageMenu(e, msg); }}><Icon name="more" size={14} /></button>
               {moreFor === `r:${msg.id}` && <div className="reaction-flyout" onClick={(e) => e.stopPropagation()}>{quickEmoji.map((emoji) => <button key={emoji} aria-label={`${t('react')} ${emoji}`} onClick={() => { void onReaction(msg, emoji); setMoreFor(null); }}>{emoji}</button>)}</div>}
-              {moreFor === `m:${msg.id}` && <div className="message-menu" onClick={(e) => e.stopPropagation()}><button onClick={() => quote(msg)}><Icon name="reply" size={14} />{t('reply')}</button>{msg.text && <button onClick={async () => { try { await navigator.clipboard.writeText(msg.text); tell(t('copied'), 'good'); } catch { tell(t('err.generic'), 'bad'); } setMoreFor(null); }}><Icon name="copy" size={14} />{t('copy')}</button>}<button onClick={() => { void onPin(msg); }}><Icon name="pin" size={14} />{msg.pinned ? t('unpin') : t('pin')}</button>{isMine && msg.text && <button onClick={() => editStart(msg)}><Icon name="edit" size={14} />{t('edit')}</button>}<button className="danger-action" onClick={() => { setConfirmDelete(msg); setConfirmDeleteEveryone(isMine); setMoreFor(null); }}><Icon name="trash" size={14} />{t('delete')}</button></div>}
+              {moreFor === `m:${msg.id}` && createPortal(<div className="message-menu" style={messageMenuPosition ?? undefined} onClick={(e) => e.stopPropagation()}><button onClick={() => quote(msg)}><Icon name="reply" size={14} />{t('reply')}</button>{msg.text && <button onClick={async () => { try { await navigator.clipboard.writeText(msg.text); tell(t('copied'), 'good'); } catch { tell(t('err.generic'), 'bad'); } setMoreFor(null); }}><Icon name="copy" size={14} />{t('copy')}</button>}<button onClick={() => { void onPin(msg); }}><Icon name="pin" size={14} />{msg.pinned ? t('unpin') : t('pin')}</button>{isMine && msg.text && <button onClick={() => editStart(msg)}><Icon name="edit" size={14} />{t('edit')}</button>}<button className="danger-action" onClick={() => { setConfirmDelete(msg); setConfirmDeleteEveryone(isMine); setMoreFor(null); setMessageMenuPosition(null); messageMenuAnchorRef.current = null; }}><Icon name="trash" size={14} />{t('delete')}</button></div>, document.body)}
             </div>}
           </article>;
         })}

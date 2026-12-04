@@ -4,6 +4,7 @@ import { AppError } from './errors';
 import { fetchProfile, syncRemoteWorkspace, updateRemoteProfile } from './cloud';
 import { getAuthRedirectUrl, requireSupabase } from '../lib/supabase';
 import { session } from './session';
+import { clearDeviceSessionId, getDeviceSessionId, markLoginSessionEnding, newDeviceSessionId, recordNewLogin, resumeLogin, revokeLoginEntry, unmarkLoginSessionEnding } from './security';
 import type { User } from './types';
 
 export type AuthResult = { user: User; isNew: boolean; needsEmailConfirmation?: false }
@@ -70,7 +71,9 @@ export async function register(input: { email: string; username: string; name: s
   try {
     const user = await fetchProfile(data.user.id);
     await syncRemoteWorkspace(data.user.id);
-    session.start(data.user.id, data.session.access_token, data.session.expires_at);
+    const deviceSessionId = newDeviceSessionId(data.user.id);
+    session.start(data.user.id, data.session.access_token, data.session.expires_at, deviceSessionId);
+    void recordNewLogin(data.user.id, deviceSessionId).catch((error: unknown) => console.error('Could not record account sign-in', error));
     return { user, isNew: true };
   } catch {
     await client.auth.signOut().catch(() => undefined);
@@ -88,7 +91,9 @@ export async function signIn(input: { email: string; password: string }): Promis
 
   const user = await fetchProfile(data.user.id);
   await syncRemoteWorkspace(data.user.id);
-  session.start(data.user.id, data.session.access_token, data.session.expires_at);
+  const deviceSessionId = newDeviceSessionId(data.user.id);
+  session.start(data.user.id, data.session.access_token, data.session.expires_at, deviceSessionId);
+  void recordNewLogin(data.user.id, deviceSessionId).catch((recordError: unknown) => console.error('Could not record account sign-in', recordError));
   return { user, isNew: false };
 }
 
@@ -198,11 +203,25 @@ export async function restoreSession(): Promise<void> {
     session.end();
     return;
   }
+  const deviceSessionId = getDeviceSessionId(data.session.user.id);
+  let loginRevoked = false;
+  try {
+    loginRevoked = await resumeLogin(data.session.user.id, deviceSessionId);
+  } catch (error) {
+    console.error('Could not verify account sign-in history', error);
+  }
+  if (loginRevoked) {
+    const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
+    if (signOutError) throw mapAuthError(signOutError);
+    clearDeviceSessionId(data.session.user.id);
+    session.end();
+    return;
+  }
   const user = await fetchProfile(data.session.user.id);
   db.transaction((state) => {
     state.users[user.id] = user;
   });
-  session.start(user.id, data.session.access_token, data.session.expires_at);
+  session.start(user.id, data.session.access_token, data.session.expires_at, deviceSessionId);
   await syncRemoteWorkspace(user.id);
 }
 
@@ -215,6 +234,15 @@ export async function signOut(): Promise<void> {
   const client = requireSupabase();
   const userId = current?.userId;
   let presenceUpdateFailed = false;
+  let historyUpdateFailed = false;
+  if (current?.deviceSessionId) markLoginSessionEnding(current.deviceSessionId);
+  if (userId && current?.deviceSessionId) {
+    try {
+      await revokeLoginEntry(userId, current.deviceSessionId);
+    } catch {
+      historyUpdateFailed = true;
+    }
+  }
   if (userId) {
     try {
       await updateRemoteProfile(userId, { presence: 'offline' });
@@ -222,10 +250,26 @@ export async function signOut(): Promise<void> {
       presenceUpdateFailed = true;
     }
   }
-  const { error } = await client.auth.signOut();
-  if (error) throw mapAuthError(error);
+  const { error } = await client.auth.signOut({ scope: 'local' });
+  if (error) {
+    if (current?.deviceSessionId) unmarkLoginSessionEnding(current.deviceSessionId);
+    throw mapAuthError(error);
+  }
+  if (userId) clearDeviceSessionId(userId);
   session.end();
-  if (presenceUpdateFailed) throw new AppError('err.backendUnavailable');
+  if (presenceUpdateFailed || historyUpdateFailed) throw new AppError('err.backendUnavailable');
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  validatePassword(newPassword);
+  const client = requireSupabase();
+  const { data, error: userError } = await client.auth.getUser();
+  if (userError) throw mapAuthError(userError);
+  if (!data.user?.email) throw new AppError('err.backendUnavailable');
+  const { error: reauthError } = await client.auth.signInWithPassword({ email: data.user.email, password: currentPassword });
+  if (reauthError) throw mapAuthError(reauthError);
+  const { error } = await client.auth.updateUser({ password: newPassword });
+  if (error) throw mapAuthError(error);
 }
 
 export async function resetPassword(email: string): Promise<void> {

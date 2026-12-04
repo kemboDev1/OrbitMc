@@ -3,7 +3,8 @@ import { Cake, Crown, EyeOff, Sparkles, Tag, Type, Wand2 } from 'lucide-react';
 import type { User } from '../data/types';
 import { updateAccent, updateProFlex, updateProfile } from '../data/profile';
 import { session } from '../data/session';
-import { signOut } from '../data/auth';
+import { changePassword, signOut } from '../data/auth';
+import { loadLoginHistory, revokeLoginEntry, type LoginHistoryEntry } from '../data/security';
 import { isAdminUser, toggleSelfAdminPreview } from '../data/admin';
 import { computeOrbitXP, hasAura } from '../data/market';
 import { fetchPublicProfileDetails } from '../data/cloud';
@@ -96,6 +97,13 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
   const [birthdayVisible, setBirthdayVisible] = useState(user.birthdayVisible ?? true);
   const [hideGiftSenders, setHideGiftSenders] = useState(user.hideGiftSenders ?? false);
   const [saveBusy, setSaveBusy] = useState(false);
+  const [loginHistory, setLoginHistory] = useState<LoginHistoryEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
   useEffect(() => {
     setBanner(user.banner ?? (user.frame ? `frame:${user.frame}` : 'grad:cosmic'));
@@ -109,6 +117,19 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
       if (details.birthdayVisible !== undefined) setBirthdayVisible(details.birthdayVisible);
       if (details.hideGiftSenders !== undefined) setHideGiftSenders(details.hideGiftSenders);
     });
+  }, [user.id, user.serverBacked]);
+
+  const refreshLoginHistory = async () => {
+    if (!user.serverBacked) return;
+    setHistoryLoading(true);
+    setHistoryError(false);
+    try { setLoginHistory(await loadLoginHistory(user.id)); }
+    catch { setHistoryError(true); }
+    finally { setHistoryLoading(false); }
+  };
+
+  useEffect(() => {
+    if (user.serverBacked) void refreshLoginHistory();
   }, [user.id, user.serverBacked]);
   const [resetOpen, setResetOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
@@ -226,7 +247,7 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
   return <div className="page-content settings-page">
     <div className="page-heading"><div><div className="eyebrow">{t('settingsEyebrow')}</div><h1>{t('settings')}</h1><p>{t('appearanceHint')}</p></div><div className="settings-profile-top"><Avatar user={user} size="md" showStatus /><div><b>{user.name}</b><small>@{user.username}</small></div></div></div>
     <div className="settings-layout">
-      <nav className="settings-nav"><a href="#profile"><span>01</span>{t('profile')}</a><a href="#appearance"><span>02</span>{t('appearance')}</a><a href="#preferences"><span>03</span>{t('preferences')}</a><a href="#privacy"><span>04</span>{t('privacy')}</a><a href="#data"><span>05</span>{t('dataTools')}</a>{!isDesktop() && <a href="#install"><span>06</span>{t('install')}</a>}</nav>
+      <nav className="settings-nav"><a href="#profile"><span>01</span>{t('profile')}</a><a href="#appearance"><span>02</span>{t('appearance')}</a><a href="#preferences"><span>03</span>{t('preferences')}</a><a href="#privacy"><span>04</span>{t('privacy')}</a><a href="#data"><span>05</span>{t('dataTools')}</a>{user.serverBacked && <a href="#security"><span>06</span>{t('accountSecurity')}</a>}{!isDesktop() && <a href="#install"><span>{user.serverBacked ? '07' : '06'}</span>{t('install')}</a>}</nav>
       <div className="settings-sections">
         <section className="settings-section" id="profile">
           <div className="settings-section-head"><span className="section-index">01</span><div><h2>{t('profile')}</h2><p>{t('editProfile')}</p></div></div>
@@ -373,7 +394,57 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
           </div>
         </section>
 
-        {!isDesktop() && <section className="settings-section install-section" id="install"><div className="settings-section-head"><span className="section-index">06</span><div><h2>{t('install')}</h2><p>{t('installSub')}</p></div></div><div className="install-card"><div className="install-logo"><BrandMark large /></div><div className="install-copy"><b>{isStandalone() ? t('installReady') : t('brand')}</b><p>{t('downloadApp')}</p><small>{t('installSub')}</small></div><button className="btn btn-primary btn-small" onClick={openInstall} disabled={isStandalone()}>{isStandalone() ? t('installReady') : t(promptAvailable ? 'installAction' : 'install')}</button></div></section>}
+        {user.serverBacked && <section className="settings-section" id="security">
+          <div className="settings-section-head"><span className="section-index">06</span><div><h2>{t('accountSecurity')}</h2><p>{t('accountSecurityHint')}</p></div></div>
+          <div className="security-subhead"><div><b>{t('loginHistory')}</b><p>{t('loginHistoryHint')}</p></div><button className="btn btn-outline btn-small" onClick={() => { void refreshLoginHistory(); }} disabled={historyLoading}>{historyLoading ? t('loading') : t('refresh')}</button></div>
+          {historyError ? <p className="security-error" role="alert">{t('loginHistoryError')}</p> : loginHistory.length === 0 && !historyLoading ? <p className="security-empty">{t('noLoginHistory')}</p> : <div className="login-history-list">
+            {loginHistory.map((entry) => {
+              const isCurrent = entry.id === session.get()?.deviceSessionId;
+              return <article className="login-history-entry" key={entry.id}>
+                <div className="login-history-copy">
+                  <b>{entry.device_name}{isCurrent && <span className="current-session-label">{t('thisDevice')}</span>}</b>
+                  <small title={entry.user_agent}>{entry.user_agent || t('unknownDevice')}</small>
+                  <span>{t('sessionSignedIn')}: <time dateTime={entry.login_at}>{new Date(entry.login_at).toLocaleString(lang)}</time></span>
+                  <span>{entry.logged_out_at ? `${t('sessionSignedOut')}: ${new Date(entry.logged_out_at).toLocaleString(lang)}` : `${t('sessionLastActive')}: ${new Date(entry.last_seen_at).toLocaleString(lang)}`}</span>
+                </div>
+                {!entry.logged_out_at && <button className="btn btn-danger-outline btn-small" onClick={async () => {
+                  if (!window.confirm(t('sessionRevokeConfirm'))) return;
+                  try {
+                    if (isCurrent) {
+                      await signOut();
+                      onSignedOut();
+                    } else {
+                      await revokeLoginEntry(user.id, entry.id);
+                      tell(t('sessionRevoked'), 'good');
+                      await refreshLoginHistory();
+                    }
+                  } catch (err) { tell(err instanceof AppError ? t(err.key) : t('err.generic'), 'bad'); }
+                }}>{t('sessionLogOut')}</button>}
+              </article>;
+            })}
+          </div>}
+          <form className="security-password-form" onSubmit={async (event) => {
+            event.preventDefault();
+            if (newPassword !== confirmNewPassword) { tell(t('passwordMismatch'), 'bad'); return; }
+            setPasswordBusy(true);
+            try {
+              await changePassword(currentPassword, newPassword);
+              setCurrentPassword(''); setNewPassword(''); setConfirmNewPassword('');
+              tell(t('passwordChanged'), 'good');
+            } catch (err) { tell(err instanceof AppError ? t(err.key) : t('err.generic'), 'bad'); }
+            finally { setPasswordBusy(false); }
+          }}>
+            <div className="security-subhead"><div><b>{t('passwordChange')}</b><p>{t('passwordHint')}</p></div></div>
+            <div className="security-password-fields">
+              <label className="field-label">{t('currentPassword')}<input className="field-input" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>
+              <label className="field-label">{t('newPassword')}<input className="field-input" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={10} maxLength={128} required /></label>
+              <label className="field-label">{t('confirmNewPassword')}<input className="field-input" type="password" autoComplete="new-password" value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} minLength={10} maxLength={128} required /></label>
+            </div>
+            <button type="submit" className="btn btn-primary btn-small" disabled={passwordBusy}>{passwordBusy ? t('loading') : t('passwordChange')}</button>
+          </form>
+        </section>}
+
+        {!isDesktop() && <section className="settings-section install-section" id="install"><div className="settings-section-head"><span className="section-index">{user.serverBacked ? '07' : '06'}</span><div><h2>{t('install')}</h2><p>{t('installSub')}</p></div></div><div className="install-card"><div className="install-logo"><BrandMark large /></div><div className="install-copy"><b>{isStandalone() ? t('installReady') : t('brand')}</b><p>{t('downloadApp')}</p><small>{t('installSub')}</small></div><button className="btn btn-primary btn-small" onClick={openInstall} disabled={isStandalone()}>{isStandalone() ? t('installReady') : t(promptAvailable ? 'installAction' : 'install')}</button></div></section>}
 
         <div className="signout-line"><span>@{user.username}</span><button className="btn btn-ghost" onClick={async () => { try { await signOut(); onSignedOut(); } catch (err) { tell(err instanceof AppError ? t(err.key) : t('err.generic'), 'bad'); } }}><Icon name="back" size={15} />{t('signOut')}</button></div>
       </div>

@@ -3,6 +3,7 @@ import { BellOff, ExternalLink } from 'lucide-react';
 import type { Hub, User } from './data/types';
 import { db } from './data/db';
 import { session } from './data/session';
+import { watchLoginSession } from './data/security';
 import { restoreSession, signOut } from './data/auth';
 import { isAdminUser } from './data/admin';
 import { subscribeRemoteWorkspace, syncRemoteBlocks, syncRemoteHubMessages, syncRemoteHubs, syncRemoteMarket } from './data/cloud';
@@ -103,6 +104,16 @@ export default function App() {
       document.removeEventListener('visibilitychange', refreshBlocks);
     };
   }, [user?.id, user?.serverBacked]);
+
+  useEffect(() => {
+    if (!user?.serverBacked) return;
+    return watchLoginSession(user.id, currentSession?.deviceSessionId, () => {
+      tell(t('sessionEnded'), 'info');
+    }, (error) => {
+      console.error('Account session monitoring failed', error);
+      tell(t('loginHistoryError'), 'bad');
+    });
+  }, [user?.id, user?.serverBacked, currentSession?.deviceSessionId, t]);
 
   useEffect(() => {
     if (!user?.serverBacked || user.presence !== 'offline') {

@@ -266,6 +266,15 @@ function removeCachedDirectMessage(messageId: string): void {
   });
 }
 
+function removeCachedHubMessage(messageId: string, roomId?: string): void {
+  db.transaction((state) => {
+    const channelIds = roomId ? [roomId] : Object.keys(state.msgs).filter((channelId) => !channelId.startsWith('dm:'));
+    for (const channelId of channelIds) {
+      state.msgs[channelId] = (state.msgs[channelId] ?? []).filter((message) => message.id !== messageId);
+    }
+  });
+}
+
 function toHubMessage(row: HubMessageRow): Message {
   return {
     id: row.id, ch: row.room_id, by: row.sender_id, text: row.body,
@@ -595,7 +604,12 @@ export function subscribeRemoteWorkspace(userId: string, onError: (error: Error)
       void syncRemoteHubs(userId).then(() => syncRemoteHubMessages(userId)).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Membership sync failed')));
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_messages' }, (payload) => {
-      const row = (payload.new ?? payload.old) as { room_id?: string };
+      if (payload.eventType === 'DELETE') {
+        const row = payload.old as { id?: string; room_id?: string };
+        if (typeof row.id === 'string') removeCachedHubMessage(row.id, row.room_id);
+        return;
+      }
+      const row = payload.new as { room_id?: string };
       if (row?.room_id) void syncRemoteHubMessages(userId, row.room_id).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Room message sync failed')));
     })
     .subscribe((status, error) => {
@@ -803,6 +817,10 @@ async function mutateRemoteHubMessage(
       : { message_id: messageId };
   const { error } = await client.rpc(rpc, args);
   if (error) throw new AppError('err.messageUpdateFailed');
+  if (rpc === 'delete_hub_message') {
+    removeCachedHubMessage(messageId, channel);
+    return;
+  }
   await syncRemoteHubMessages(userId, channel);
 }
 
