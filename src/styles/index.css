@@ -1801,3 +1801,6 @@ button, a { transition-duration: .18s; }
 @media (prefers-reduced-motion: reduce) {
   .landing-orbit-one { animation: none !important; }
 }
+
+/* Keep the attachment drawer reachable on desktop after legacy overrides. */
+.composer-box .composer-more-btn { display: grid; }
