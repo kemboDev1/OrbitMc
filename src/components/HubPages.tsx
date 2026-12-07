@@ -19,7 +19,7 @@ export function HubPage({ db, user, onOpen, onCreate }: { db: DB; user: User; on
   const [query, setQuery] = useState('');
   const [managingHub, setManagingHub] = useState<Hub | null>(null);
   const joined = useMemo(() => Object.values(db.hubs).filter((h) => !!h.members[user.id]), [db.hubs, user.id]);
-  const discover = useMemo(() => Object.values(db.hubs).filter((h) => h.public && !h.adminLocked && !h.members[user.id] && `${h.name} ${h.about}`.toLowerCase().includes(query.toLowerCase())), [db.hubs, user.id, query]);
+  const discover = useMemo(() => Object.values(db.hubs).filter((h) => h.public && !h.adminLocked && !h.members[user.id] && `${h.name} ${h.about} ${h.groupCode ?? ''}`.toLowerCase().includes(query.toLowerCase())), [db.hubs, user.id, query]);
   const join = async (h: Hub) => { try { await joinHub(h.id, user.id); tell(t('hubJoined'), 'good'); } catch (error) { tell(error instanceof AppError ? t(error.key) : t('err.generic'), 'bad'); } };
 
   return <div className="page-content hub-page">
@@ -43,6 +43,7 @@ export function HubPage({ db, user, onOpen, onCreate }: { db: DB; user: User; on
             <span className="hub-card-orbit orbit-1" /><span className="hub-card-orbit orbit-2" />
             <span className="hub-card-symbol"><HubSymbol mark={h.emoji} size={24} /></span>
             <span className="hub-card-number">{h.rooms.length} {t('rooms').toLowerCase()}</span>
+            {h.groupCode && <span className="hub-code-pill">#{h.groupCode}</span>}
             <span className="hub-card-go"><Icon name="arrowUpRight" size={16} /></span>
           </div>
           <div className="hub-card-info">
@@ -67,7 +68,7 @@ export function HubPage({ db, user, onOpen, onCreate }: { db: DB; user: User; on
     </div>
     {discover.length ? <div className="discover-list">{discover.map((h) => <div className="discover-row" key={h.id}>
       <span className="discover-mark" style={{ '--hub-hue': h.hue } as React.CSSProperties}><HubSymbol mark={h.emoji} size={18} /></span>
-      <div className="discover-copy"><h3>{h.name}</h3><p>{h.about}</p><small>{Object.keys(h.members).length} {t('members').toLowerCase()} · {h.rooms.length} {t('rooms').toLowerCase()} · {t('hubCreatedBy', { name: db.users[h.ownerId]?.name ?? 'OrbitMc' })}</small></div>
+            <div className="discover-copy"><h3>{h.name} {h.groupCode && <span className="hub-code-text">#{h.groupCode}</span>}</h3><p>{h.about}</p><small>{Object.keys(h.members).length} {t('members').toLowerCase()} · {h.rooms.length} {t('rooms').toLowerCase()} · {t('hubCreatedBy', { name: db.users[h.ownerId]?.name ?? 'OrbitMc' })}</small></div>
       <button className="btn btn-outline btn-small" onClick={() => join(h)}><Icon name="plus" size={14} />{t('joinHub')}</button>
     </div>)}</div> : <p className="subtle-empty">{t('noPublicHubs')}</p>}
 
@@ -79,6 +80,7 @@ export function CreateHubModal({ open, onClose, user, onCreated }: { open: boole
   const { t } = useI18n();
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
+  const [groupCode, setGroupCode] = useState('');
   const [emoji, setEmoji] = useState('icon:rocket');
   const [template, setTemplate] = useState<HubTemplateKey>('team');
   const [isPublic, setIsPublic] = useState(true);
@@ -96,10 +98,11 @@ export function CreateHubModal({ open, onClose, user, onCreated }: { open: boole
     setBusy(true);
     try {
       const safeMark = emoji.startsWith('icon:') ? '✳' : emoji;
-      const h = await makeHub({ userId: user.id, name, about, emoji: user.serverBacked ? safeMark : emoji, public: isPublic, template });
+      const h = await makeHub({ userId: user.id, name, about, emoji: user.serverBacked ? safeMark : emoji, public: isPublic, groupCode, template });
       onCreated(h);
       setName('');
       setAbout('');
+      setGroupCode('');
       onClose();
     } catch (err) { setError(err instanceof AppError ? t(err.key) : t('err.generic')); }
     finally { setBusy(false); }
@@ -123,6 +126,7 @@ export function CreateHubModal({ open, onClose, user, onCreated }: { open: boole
       </div>
     </div>}
     <label className="field-label">{t('hubName')}<input className="field-input" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.hubName} placeholder={t('hubName')} /></label>
+    <label className="field-label">{t('hubGroupCode')}<input className="field-input hub-code-input" value={groupCode} onChange={(e) => setGroupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} maxLength={12} placeholder={t('hubGroupCodeExample')} autoCapitalize="characters" /></label>
     <label className="field-label">{t('hubAbout')}<textarea className="field-input field-textarea" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={LIMITS.hubAbout} placeholder={t('hubAbout')} /></label>
     <div className="field-label">{t('hubEmoji')}
       <div className="symbol-picker">
@@ -144,6 +148,7 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
   const [tab, setTab] = useState<'general' | 'rooms' | 'members'>('general');
   const [name, setName] = useState(hub.name);
   const [about, setAbout] = useState(hub.about);
+  const [groupCode, setGroupCode] = useState(hub.groupCode ?? '');
   const [emoji, setEmoji] = useState(hub.emoji);
   const [isPublic, setIsPublic] = useState(hub.public);
   const [newRoomName, setNewRoomName] = useState('');
@@ -156,7 +161,7 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
     e.preventDefault();
     try {
       const safeMark = hub.remote && emoji.startsWith('icon:') ? hub.emoji : emoji;
-      await updateHub(hub.id, user.id, { name, about, emoji: safeMark, public: isPublic });
+      await updateHub(hub.id, user.id, { name, about, emoji: safeMark, public: isPublic, groupCode });
       tell(t('hubUpdated'), 'good');
     } catch (err) { report(err); }
   };
@@ -180,6 +185,7 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
 
     {tab === 'general' && <form className="stack-form" onSubmit={saveGeneral}>
       <label className="field-label">{t('hubName')}<input className="field-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.hubName} /></label>
+      <label className="field-label">{t('hubGroupCode')}<input className="field-input hub-code-input" value={groupCode} onChange={(e) => setGroupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} maxLength={12} placeholder={t('hubGroupCodeExample')} autoCapitalize="characters" /></label>
       <label className="field-label">{t('hubAbout')}<textarea className="field-input field-textarea" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={LIMITS.hubAbout} /></label>
       {!hub.remote && <div className="field-label">{t('hubEmoji')}
         <div className="symbol-picker">

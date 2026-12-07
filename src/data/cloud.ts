@@ -57,7 +57,7 @@ interface HubMessageRow {
 
 interface RemoteHubRow {
   id: string; name: string; about: string; emoji: string; hue: number; ownerId: string; public: boolean;
-  invite: string; createdAt: number; members: Record<string, Role>; rooms: Room[]; adminLocked?: boolean; remote: true;
+  invite: string; createdAt: number; groupCode?: string | null; members: Record<string, Role>; rooms: Room[]; adminLocked?: boolean; remote: true;
 }
 
 function conversationId(a: string, b: string): string {
@@ -330,6 +330,12 @@ export async function adminRemoteSetHubLocked(userId: string, hubId: string, loc
   await syncRemoteHubs(userId);
 }
 
+export async function updateRemoteHubGroupCode(userId: string, hubId: string, groupCode: string | null): Promise<void> {
+  const { error } = await requireSupabase().rpc('set_hub_group_code', { target_hub_id: hubId, next_group_code: groupCode });
+  if (error) throw mapHubError(error, 'err.notMember');
+  await syncRemoteHubs(userId);
+}
+
 export async function syncRemoteHubMessages(userId: string, roomId?: string): Promise<void> {
   const client = requireSupabase();
   const rooms = Object.values(db.get().hubs).filter((hub) => hub.remote && hub.members[userId]).flatMap((hub) => hub.rooms.map((room) => room.id));
@@ -356,12 +362,16 @@ export async function syncRemoteHubMessages(userId: string, roomId?: string): Pr
   });
 }
 
-export async function createRemoteHub(input: { userId: string; name: string; about: string; emoji: string; hue: number; isPublic: boolean }): Promise<Hub> {
+export async function createRemoteHub(input: { userId: string; name: string; about: string; emoji: string; hue: number; isPublic: boolean; groupCode?: string | null }): Promise<Hub> {
   const client = requireSupabase();
   const { data, error } = await client.rpc('create_hub', {
     hub_name: input.name, hub_about: input.about, hub_emoji: input.emoji, hub_hue: input.hue, hub_is_public: input.isPublic,
   });
   if (error || typeof data !== 'string') throw mapHubError(error);
+  if (input.groupCode) {
+    const { error: codeError } = await client.rpc('set_hub_group_code', { target_hub_id: data, next_group_code: input.groupCode });
+    if (codeError) throw mapHubError(codeError, 'err.hubGroupCode');
+  }
   await syncRemoteHubs(input.userId);
   const hub = db.get().hubs[data];
   if (!hub) throw new AppError('err.backendUnavailable');

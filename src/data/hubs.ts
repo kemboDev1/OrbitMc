@@ -14,6 +14,7 @@ import {
   removeRemoteHubRoom,
   setRemoteHubMemberRole,
   updateRemoteHubDetails,
+  updateRemoteHubGroupCode,
   updateRemoteHubRoomSettings,
 } from './cloud';
 
@@ -54,11 +55,19 @@ export const HUB_TEMPLATES: Record<HubTemplateKey, { emoji: string; rooms: { nam
   },
 };
 
-export function makeHub(input: { userId: string; name: string; about: string; emoji: string; public: boolean; template?: HubTemplateKey }): Hub | Promise<Hub> {
+function cleanGroupCode(raw?: string | null): string | undefined {
+  const code = raw?.trim().replace(/^#/, '').toUpperCase();
+  if (!code) return undefined;
+  if (!/^[A-Z0-9]{2,12}$/.test(code)) throw new AppError('err.hubGroupCode');
+  return code;
+}
+
+export function makeHub(input: { userId: string; name: string; about: string; emoji: string; public: boolean; groupCode?: string; template?: HubTemplateKey }): Hub | Promise<Hub> {
   const name = input.name.trim().replace(/\s+/g, ' ');
   const about = input.about.trim();
   if (name.length < 2 || name.length > LIMITS.hubName) throw new AppError('err.hubName');
   if (about.length > LIMITS.hubAbout) throw new AppError('err.hubAbout');
+  const groupCode = cleanGroupCode(input.groupCode);
   const person = db.get().users[input.userId];
   const tier = person ? getAura(person)?.tier : undefined;
   const max = tier ? AURA[tier].hubs : FREE.hubs;
@@ -66,7 +75,7 @@ export function makeHub(input: { userId: string; name: string; about: string; em
     ? Object.values(db.get().hubs).filter((hub) => hub.remote && hub.ownerId === input.userId).length
     : liveHubs(db.get(), input.userId).length;
   if (ownedHubCount >= max) throw new AppError('createHubLimit');
-  if (person?.serverBacked) return createRemoteHub({ userId: input.userId, name, about, emoji: input.emoji.slice(0, 4), hue: hueOf(name), isPublic: input.public });
+  if (person?.serverBacked) return createRemoteHub({ userId: input.userId, name, about, emoji: input.emoji.slice(0, 4), hue: hueOf(name), isPublic: input.public, groupCode });
   const id = `h_${uid(14)}`;
   const template = HUB_TEMPLATES[input.template ?? 'blank'];
   const rooms: Room[] = template.rooms.map((r, i) => ({
@@ -87,6 +96,7 @@ export function makeHub(input: { userId: string; name: string; about: string; em
     public: input.public,
     invite: uid(9),
     createdAt: Date.now(),
+    groupCode,
   };
   db.transaction((d) => {
     d.hubs[id] = hub;
@@ -95,20 +105,24 @@ export function makeHub(input: { userId: string; name: string; about: string; em
   return hub;
 }
 
-export function updateHub(hubId: string, userId: string, patch: { name?: string; about?: string; emoji?: string; public?: boolean }): void | Promise<void> {
+export function updateHub(hubId: string, userId: string, patch: { name?: string; about?: string; emoji?: string; public?: boolean; groupCode?: string | null }): void | Promise<void> {
   const existing = db.get().hubs[hubId];
+  const groupCode = patch.groupCode === undefined ? existing?.groupCode : cleanGroupCode(patch.groupCode);
   if (existing?.remote) {
     const nextName = (patch.name ?? existing.name).trim().replace(/\s+/g, ' ');
     const nextAbout = (patch.about ?? existing.about).trim();
     if (nextName.length < 2 || nextName.length > LIMITS.hubName) throw new AppError('err.hubName');
     if (nextAbout.length > LIMITS.hubAbout) throw new AppError('err.hubAbout');
-    return updateRemoteHubDetails(userId, hubId, {
-      name: nextName,
-      about: nextAbout,
-      emoji: (patch.emoji ?? existing.emoji).trim().slice(0, 4) || existing.emoji,
-      hue: hueOf(nextName),
-      isPublic: patch.public ?? existing.public,
-    });
+    return (async () => {
+      await updateRemoteHubDetails(userId, hubId, {
+        name: nextName,
+        about: nextAbout,
+        emoji: (patch.emoji ?? existing.emoji).trim().slice(0, 4) || existing.emoji,
+        hue: hueOf(nextName),
+        isPublic: patch.public ?? existing.public,
+      });
+      if (patch.groupCode !== undefined) await updateRemoteHubGroupCode(userId, hubId, groupCode ?? null);
+    })();
   }
   db.transaction((d) => {
     const hub = d.hubs[hubId];
@@ -132,6 +146,7 @@ export function updateHub(hubId: string, userId: string, patch: { name?: string;
     if (patch.public !== undefined) {
       hub.public = patch.public;
     }
+    if (patch.groupCode !== undefined) hub.groupCode = groupCode;
   });
 }
 

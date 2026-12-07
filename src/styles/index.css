@@ -369,6 +369,9 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 .hub-card-orbit { position: absolute; width: 148px; height: 76px; border: 1px solid #ffffff20; border-radius: 50%; transform: rotate(-31deg); }
 .hub-card-orbit.orbit-1 { left: -24px; bottom: -27px; }.hub-card-orbit.orbit-2 { right: -42px; top: -24px; width: 170px; height: 105px; transform: rotate(40deg); }
 .hub-card-number { position: absolute; top: 11px; left: 12px; color: #ffffffa6; font: 8px 'JetBrains Mono', monospace; letter-spacing: .1em; }
+.hub-code-pill { position: absolute; top: 8px; right: 9px; z-index: 1; padding: 4px 7px; border: 1px solid #ffffff44; border-radius: 999px; background: #11131c88; color: #fff; font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .06em; backdrop-filter: blur(8px); }
+.hub-code-text { display: inline-flex; vertical-align: middle; margin-left: 5px; padding: 2px 5px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); color: var(--accent); font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .04em; }
+.hub-code-input { text-transform: uppercase; font-family: 'JetBrains Mono', monospace; letter-spacing: .06em; }
 .hub-card-go { position: absolute; right: 9px; bottom: 9px; display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid #ffffff30; border-radius: 50%; color: #fff; opacity: 0; transition: opacity .15s ease; }
 .hub-card:hover .hub-card-go { opacity: 1; }
 .hub-card-info { padding: 12px; }

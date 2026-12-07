@@ -39,6 +39,7 @@ const uz: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   dmFrom: 'Xabar', onlineCount: 'tarmoqda', creatorNotice: 'Yaratganlaringiz mahalliy namuna, umumiy do‘konga joylanmaydi.',
   languageEnglish: 'English', languageRussian: 'Русский', appearanceHint: 'O‘zingizga mos kayfiyatni tanlang.',
   err: {
+    hubGroupCode: 'Guruh kodi 2–12 ta lotin harfi yoki raqamdan iborat bo‘lsin.',
     storageFull: 'Brauzer xotirasi to‘ldi. Eski xabar yoki rasmlarni o‘chirib, qayta urinib ko‘ring.', lastRoom: 'Hamjamiyatda kamida bitta xona bo‘lishi kerak.',
     username: '4–20 ta lotin harfi, raqam yoki pastki chiziq ishlating. Harf yoki raqam bilan boshlang va tugating.', usernameTaken: 'Bu foydalanuvchi nomi band.', nameShort: 'Ism kamida 2 ta belgidan iborat bo‘lsin.', nameLong: 'Ism 32 ta belgidan oshmasin.', nameChars: 'Ismdan maxsus boshqaruv belgilarini olib tashlang.', bioLong: 'Tarjimai hol 160 ta belgidan oshmasin.', badText: 'Bu matnda qo‘llab-quvvatlanmaydigan belgilar bor.', passwordShort: 'Parol kamida 10 ta belgidan iborat bo‘lsin.', passwordLong: 'Parol 128 ta belgidan oshmasin.', passwordMix: 'Parolga harf va raqam qo‘shing.', signIn: 'Email yoki parol noto‘g‘ri. Ma’lumotlarni tekshirib, qayta urinib ko‘ring.', rateLimit: 'Tasdiqlash xati yaqinda so‘ralgan. Emailingizni tekshiring yoki bir daqiqa kutib qayta urinib ko‘ring. Akkauntingiz avvaldan bo‘lsa, “Kirish” yoki “Parolni tiklash”ni tanlang.', imgType: 'JPEG, PNG, GIF yoki WebP rasm tanlang.', imgBig: 'Rasm o‘lchami kichraytirilgandan keyin ham juda katta. Boshqa rasm tanlang.',
     messageLong: 'Xabar juda uzun. Qisqartirib, qayta urinib ko‘ring.', emptyMessage: 'Xabarga matn yozing.', hubName: 'Hamjamiyat nomi 2–40 ta belgidan iborat bo‘lsin.', hubAbout: 'Tavsif 160 ta belgidan oshmasin.', duplicateName: 'Bu xona nomi ushbu hamjamiyatda ishlatilgan.', roomName: 'Xona nomi 2–24 ta belgidan iborat bo‘lsin. Harf, raqam, tire yoki _ ishlating.', notMember: 'Ishtirok etish uchun hamjamiyatga qo‘shiling.', blocked: 'Bu amalni bir necha marta bajardingiz. Biroz tanaffus qilib, keyin urinib ko‘ring.', imageType: 'Rasm faylini tanlang.', listingName: 'Avval ijodingizga nom bering.', listingAbout: 'Tavsif 160 ta belgidan oshmasin.', listingPrice: 'Narx 10 dan 9 999 kreditgacha bo‘lsin.', stickerCount: '6–12 ta stiker tanlang.', imageTooBig: 'Rasm hanuz juda katta. Kichikroq rasmni sinab ko‘ring.',
@@ -270,6 +271,7 @@ const uz: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   storageExpanded: 'kengaytirilgan',
   storageExpandedHelp: 'Ilova kengaytirilgan brauzer xotirasidan foydalanmoqda.',
   storageFallbackHelp: 'Brauzerning saqlash imkoniyati cheklangan. Boshqa brauzerda ochib ko‘ring.',
+  hubGroupCode: 'Guruh kodi (ixtiyoriy)', hubGroupCodeExample: 'Masalan, GW126',
   reloadApp: 'Ilovani qayta yuklash',
 };
 

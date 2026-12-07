@@ -47,7 +47,7 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
   );
   const hubs = useMemo(
     () => Object.values(db.hubs)
-      .filter((h) => `${h.name} ${h.about}`.toLowerCase().includes(query.trim().toLowerCase()))
+      .filter((h) => `${h.name} ${h.about} ${h.groupCode ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
       .sort((a, b) => b.createdAt - a.createdAt),
     [db.hubs, query],
   );

@@ -37,6 +37,7 @@ const en = {
   dmFrom: 'Message', onlineCount: 'online', creatorNotice: 'Your creations are a local preview; they are not published to a shared marketplace.',
   languageEnglish: 'English', languageRussian: 'Русский', appearanceHint: 'Set the room to a mood that feels like yours.',
   err: {
+    hubGroupCode: 'Group codes need 2–12 letters or numbers.',
     storageFull: 'This browser has reached the local storage limit. Remove older messages or images, then try again.', lastRoom: 'A hub needs at least one room.',
     username: 'Use 4–20 letters, numbers, or underscores. Start and finish with a letter or number.', usernameTaken: 'That username is already spoken for.', nameShort: 'Your name needs at least 2 characters.', nameLong: 'Keep your name to 32 characters or fewer.', nameChars: 'Please remove special control characters from your name.', bioLong: 'Keep your bio to 160 characters or fewer.', badText: 'That text contains unsupported characters.', passwordShort: 'Use at least 10 characters for your password.', passwordLong: 'Your password is too long. Use 128 characters or fewer.', passwordMix: 'Add both letters and a number to your password.', signIn: 'Your email or password is incorrect. Check both and try again.', rateLimit: 'A confirmation email was requested recently. Check your inbox or wait one minute before trying again. If you already have an account, choose Sign in or Reset password.', imgType: 'Choose a JPEG, PNG, GIF or WebP picture.', imgBig: 'That picture is too big, even after resizing. Pick another one.',
     messageLong: 'Your message is a little long. Shorten it and try again.', emptyMessage: 'A message needs a little text.', hubName: 'Hub names need 2–40 characters.', hubAbout: 'Keep the description to 160 characters or fewer.', duplicateName: 'That room name is already in this hub.', roomName: 'Room names need 2–24 characters. Use letters, numbers, hyphens or underscores.', notMember: 'Join this hub to take part.', blocked: 'You’ve tried that a few times. Take a short break, then try again.', imageType: 'Choose an image file.', listingName: 'Give the creation a name first.', listingAbout: 'Keep the description to 160 characters or fewer.', listingPrice: 'Prices must be from 10 to 9,999 credits.', stickerCount: 'Pick between 6 and 12 assets.', imageTooBig: 'That picture is still too large. Try a smaller one.',
@@ -269,6 +270,7 @@ const en = {
   storageExpanded: 'expanded',
   storageExpandedHelp: 'The app is using expanded browser storage.',
   storageFallbackHelp: 'This browser has limited storage. Try opening the app in another browser.',
+  hubGroupCode: 'Group code (optional)', hubGroupCodeExample: 'For example, GW126',
   reloadApp: 'Reload app',
 } as const;
 

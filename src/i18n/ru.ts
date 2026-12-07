@@ -39,6 +39,7 @@ const ru: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   dmFrom: 'Написать', onlineCount: 'в сети', creatorNotice: 'Работы только для демо.',
   languageEnglish: 'English', languageRussian: 'Русский', appearanceHint: 'Выберите тему.',
   err: {
+    hubGroupCode: 'Код: 2–12 латинских букв или цифр.',
     storageFull: 'Место кончилось.', lastRoom: 'Нужен канал.',
     username: '4–20 символов.', usernameTaken: 'Занято.', nameShort: 'Мин. 2 символа.', nameLong: 'Макс. 32 символа.', nameChars: 'Без спецсимволов.', bioLong: 'Макс. 160 символов.', badText: 'Ошибка текста.', passwordShort: 'Мин. 10 символов.', passwordLong: 'Макс. 128 символов.', passwordMix: 'Буквы и цифры.', signIn: 'Неверный email или пароль. Проверьте данные и попробуйте снова.', rateLimit: 'Письмо подтверждения недавно запрашивали. Проверьте почту или подождите минуту. Если аккаунт уже создан, выберите вход или восстановление пароля.', imgType: 'JPEG, PNG, GIF, WebP.', imgBig: 'Слишком большое фото.',
     messageLong: 'Длинное сообщение.', emptyMessage: 'Напишите что-нибудь.', hubName: '2–40 символов.', hubAbout: 'Макс. 160 символов.', duplicateName: 'Уже есть.', roomName: '2–24 символа.', notMember: 'Войдите в комнату.', blocked: 'Подождите.', imageType: 'Файл фото.', listingName: 'Нужно название.', listingAbout: 'Макс. 160 символов.', listingPrice: '10–9 999 кр.', stickerCount: '6–12 ассетов.', imageTooBig: 'Слишком большое.',
@@ -271,6 +272,7 @@ const ru: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   storageExpanded: 'расширено',
   storageExpandedHelp: 'Приложение использует расширенное хранилище браузера.',
   storageFallbackHelp: 'В этом браузере мало места. Попробуйте открыть приложение в другом браузере.',
+  hubGroupCode: 'Код группы (необязательно)', hubGroupCodeExample: 'Например, GW126',
   reloadApp: 'Перезагрузить приложение',
 };
 
