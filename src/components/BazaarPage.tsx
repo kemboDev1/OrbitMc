@@ -298,7 +298,7 @@ function CreatorModal({ open, onClose, user, editListing, onUpdateBadge }: { ope
   return <Modal open={open} onClose={onClose} title={editListing ? t('editBadge') : t('makeListing')} subtitle={editListing ? t('badgeCustomizeHint') : t('creatorTitle')} size="md"><form className="stack-form creator-form" onSubmit={submit}>
     <div className="field-label">{t('listingKind')}
       <div className="creator-kinds">
-        {(['theme', 'frame', 'stickers', 'badge'] as ListingKind[]).map((k) => (
+        {(editListing ? ['badge'] as ListingKind[] : ['theme', 'frame', 'stickers', 'badge'] as ListingKind[]).map((k) => (
           <button type="button" aria-pressed={kind === k} className={`creator-kind ${kind === k ? 'active' : ''}`} onClick={() => setKind(k)} key={k}>
             <Icon name={k === 'theme' ? 'palette' : k === 'frame' ? 'spark' : k === 'badge' ? 'shield' : 'grid'} size={18} />
             <small>{t(k === 'theme' ? 'creatorTheme' : k === 'frame' ? 'creatorFrame' : k === 'badge' ? 'creatorBadge' : 'creatorSticker')}</small>

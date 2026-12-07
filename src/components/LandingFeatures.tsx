@@ -1,12 +1,14 @@
 import { useI18n } from '../i18n';
 import { Icon } from './Icons';
+import { ArrowUpRight } from 'lucide-react';
 
-export function LandingFeatures() {
+export function LandingFeatures({ onEnter }: { onEnter: () => void }) {
   const { t } = useI18n();
   const features = [
     { icon: 'chat' as const, title: t('landingChatTitle'), body: t('landingChatBody') },
     { icon: 'grid' as const, title: t('landingHubsTitle'), body: t('landingHubsBody') },
     { icon: 'market' as const, title: t('landingBazaarTitle'), body: t('landingBazaarBody') },
+    { icon: 'people' as const, title: t('landingAcademyTitle'), body: t('landingAcademyBody') },
   ];
 
   return (
@@ -26,6 +28,7 @@ export function LandingFeatures() {
           </article>
         ))}
       </div>
+      <button type="button" className="btn btn-primary landing-academy-cta" onClick={onEnter}>{t('landingAcademyCta')}<ArrowUpRight size={15} /></button>
     </section>
   );
 }

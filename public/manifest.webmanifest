@@ -1,7 +1,7 @@
 {
-  "name": "OrbitMc — Chats, Hubs & Creator Shop",
+  "name": "OrbitMc — Chats, Hubs & Shop",
   "short_name": "OrbitMc",
-  "description": "Fast messaging, community hubs, custom creator shop assets, and Orbit+ perks across web, desktop, and mobile.",
+  "description": "A calm place for messages, learning groups and community-made profile designs.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,6 +10,7 @@
   "theme_color": "#0b0c12",
   "categories": ["social", "communication", "productivity"],
   "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }

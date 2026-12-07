@@ -29,7 +29,7 @@ export function LandingPage({ onEnter }: { onEnter: () => void }) {
 
     <LandingHero />
 
-    <LandingFeatures />
+    <LandingFeatures onEnter={onEnter} />
 
     <LandingAuraSection />
 
