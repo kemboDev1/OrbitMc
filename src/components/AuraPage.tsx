@@ -31,6 +31,11 @@ export function AuraPage({ user }: { user: User }) {
   const [checkoutNote, setCheckoutNote] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [clockNow, setClockNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const activeSub = getAura(user);
   const sub = activeSub ?? user.aura;
   const active = hasAura(user.id);
@@ -106,6 +111,7 @@ export function AuraPage({ user }: { user: User }) {
         <span className="eyebrow">{t('currentPlan')}</span>
         <strong>{t(tier === 'ember' ? 'auraEmber' : tier === 'flare' ? 'auraFlare' : 'auraNova')} · {fmtMoney(plan?.[sub.cycle] ?? 0, lang)} / {sub.cycle === 'month' ? t('cycleMonth').toLowerCase() : t('cycleYear').toLowerCase()}</strong>
         <small>{active && renewalOff ? t('endsOn', { date: fmtDate(Math.abs(sub.renews), lang) }) : active ? t('renewsOn', { date: fmtDate(Math.abs(sub.renews), lang) }) : t('authExpired')}</small>
+        {active && <small className="plan-countdown" aria-live="off">{t('creditCountdown', countdownValues(clockNow, Math.abs(sub.renews)))}</small>}
       </div>
       <span className={`plan-state ${active ? 'state-live' : 'state-off'}`}><i />{active ? t('online') : t('offline')}</span>
       {active && !renewalOff && <button className="btn btn-outline btn-small" onClick={() => setCancelOpen(true)}>{t('cancelPlan')}</button>}
@@ -261,4 +267,21 @@ export function AuraPage({ user }: { user: User }) {
     </Modal>
     <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title={t('cancelConfirm')} subtitle={t('cancelSub', { date: sub ? fmtDate(Math.abs(sub.renews), lang) : '' })} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setCancelOpen(false)}>{t('cancel')}</button><button className="btn btn-danger" onClick={stop}>{t('cancelPlan')}</button></div></Modal>
   </div>;
+}
+
+function countdownValues(nowMs: number, targetMs: number): Record<string, number> {
+  const now = new Date(nowMs);
+  const target = new Date(Math.max(nowMs, targetMs));
+  let cursor = new Date(nowMs);
+  let years = Math.max(0, target.getFullYear() - cursor.getFullYear());
+  cursor.setFullYear(cursor.getFullYear() + years);
+  if (cursor > target) { years--; cursor = new Date(nowMs); cursor.setFullYear(cursor.getFullYear() + years); }
+  let months = Math.max(0, (target.getFullYear() - cursor.getFullYear()) * 12 + target.getMonth() - cursor.getMonth());
+  cursor.setMonth(cursor.getMonth() + months);
+  if (cursor > target) { months--; cursor = new Date(nowMs); cursor.setFullYear(cursor.getFullYear() + years); cursor.setMonth(cursor.getMonth() + months); }
+  let secondsLeft = Math.max(0, Math.floor((target.getTime() - cursor.getTime()) / 1000));
+  const days = Math.floor(secondsLeft / 86400); secondsLeft %= 86400;
+  const hours = Math.floor(secondsLeft / 3600); secondsLeft %= 3600;
+  const minutes = Math.floor(secondsLeft / 60); const seconds = secondsLeft % 60;
+  return { years, months, weeks: Math.floor(days / 7), days: days % 7, hours, minutes, seconds };
 }

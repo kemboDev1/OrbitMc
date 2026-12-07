@@ -1208,6 +1208,41 @@ button, a { transition-duration: .18s; }
 }
 .product-actions .gift-action { color: var(--aura); }
 .product-actions .gift-action:hover { border-color: color-mix(in srgb, var(--aura) 45%, var(--line)); background: color-mix(in srgb, var(--aura) 9%, var(--raised)); }
+.market-banner { background: #f2f5ff; border-color: #d9e1f5; color: #20253a; box-shadow: 0 16px 42px #212b4a0c; }
+.market-banner::before { background: #f2f5ff; }
+.market-banner h2 { color: #20253a; }
+.market-banner p { color: #5c647b; }
+.market-banner .banner-kicker { color: #4f5b78; }
+.market-banner .btn-primary { background: #5a66e8; color: #fff; }
+.market-banner .btn-outline { border-color: #d1d8ee; background: #fff; color: #303a58; }
+.banner-badge-chip { display: grid; width: 100px; height: 100px; place-items: center; padding: 0; border: 1px solid #d9e0f3; border-radius: 28px; background: #fff; box-shadow: 0 18px 42px #35457418; color: #5866df; font-size: 43px; transform: rotate(-8deg); }
+.banner-badge-orbit { position: absolute; width: 184px; height: 184px; border: 1px solid #cdd7f0; border-radius: 50%; }
+.banner-badge-glow { background: #dfe5fa; opacity: .65; }
+.banner-badge-dot-one { background: #5a66e8; }.banner-badge-dot-two { background: #f39b62; }
+.product-actions { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 36px); gap: 6px; }
+.product-actions > .btn:first-child { min-width: 0; width: 100%; justify-content: center; }
+.product-actions > .icon-btn { width: 36px; min-width: 36px; height: 36px; flex: 0 0 36px; padding: 0; }
+.wallet-history-trigger { border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.wallet-history-trigger:hover small { color: var(--accent); }
+.remove-listing-confirm { display: grid; justify-items: start; gap: 8px; padding: 5px 0 14px; }
+.remove-listing-confirm p { margin: 0; line-height: 1.6; }
+.remove-confirm-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: color-mix(in srgb, var(--danger) 10%, var(--raised)); color: var(--danger); }
+.credit-history-list { display: grid; max-height: min(56dvh, 500px); overflow: auto; }
+.credit-history-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 62px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+.credit-history-amount { font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.credit-history-amount.is-positive { color: var(--success); }.credit-history-amount.is-negative { color: var(--danger); }
+.credit-history-copy { display: grid; gap: 3px; min-width: 0; }.credit-history-copy b { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }.credit-history-copy small,.credit-history-device { color: var(--muted); font-size: 10px; }.credit-history-device { max-width: 125px; text-align: right; }
+.plan-countdown { color: var(--accent) !important; font-variant-numeric: tabular-nums; }
+.composer-more-btn { display: grid; }
+.composer-attach-menu { scrollbar-width: thin; }
+@media (max-width: 520px) {
+  .product-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, 31px); gap: 4px; }
+  .product-actions > .btn:first-child { grid-column: 1 / -1; }
+  .product-actions > .icon-btn { width: 31px; min-width: 31px; height: 31px; flex-basis: 31px; }
+  .product-actions .btn { min-width: 0; padding-inline: 5px; }
+  .credit-history-row { grid-template-columns: 60px minmax(0,1fr); gap: 8px; }
+  .credit-history-device { grid-column: 2; text-align: left; }
+}
 .gift-local-note { margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--raised); color: var(--muted); font-size: 9px; line-height: 1.55; }
 .gift-people { display: flex; max-height: 320px; flex-direction: column; overflow: auto; }
 .gift-person { display: flex; min-height: 48px; align-items: center; gap: 9px; padding: 5px; border: 0; border-bottom: 1px solid var(--line-soft); background: transparent; color: var(--ink); text-align: left; }

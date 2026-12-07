@@ -44,6 +44,9 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
   const [badgeStudioInitialId, setBadgeStudioInitialId] = useState<string | undefined>();
   const [bagOpen, setBagOpen] = useState(false);
   const [giftItem, setGiftItem] = useState<Listing | null>(null);
+  const [removeItem, setRemoveItem] = useState<Listing | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     const openCreator = () => setCreatorOpen(true);
@@ -84,7 +87,13 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     } catch (e) { report(e); }
   };
   const daily = async () => { try { const n = await claimDaily(user.id); tell(t('dailyEarned', { count: n }), 'good'); } catch (e) { report(e); } };
-  const remove = async (l: Listing) => { try { await removeListing(user.id, l.id); tell(t('removeListing'), 'good'); } catch (e) { report(e); } };
+  const remove = async () => {
+    if (!removeItem || removing) return;
+    setRemoving(true);
+    try { await removeListing(user.id, removeItem.id); tell(t('listingRemoved'), 'good'); setRemoveItem(null); }
+    catch (e) { report(e); }
+    finally { setRemoving(false); }
+  };
   const gift = async (recipientId: string) => {
     if (!giftItem) return;
     try { await giftListing(user.id, recipientId, giftItem.id); tell(t('giftSent'), 'good'); setGiftItem(null); }
@@ -99,7 +108,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     <div className="market-heading">
       <div className="market-copy"><div className="eyebrow">{t('marketEyebrow')}</div><h1>{t('marketTitle')}</h1><p>{t('marketSub')}</p></div>
       <div className="market-wallet">
-        <div className="spark-wallet"><Icon name="spark" size={17} /><span><b>{user.sparks.toLocaleString(lang)}</b><small>{t('yourSparks')}</small></span></div>
+        <button className="spark-wallet wallet-history-trigger" type="button" onClick={() => setHistoryOpen(true)} aria-label={t('creditHistory')}><Icon name="spark" size={17} /><span><b>{user.sparks.toLocaleString(lang)}</b><small>{t('yourSparks')} · {t('creditHistory')}</small></span></button>
         <button className="btn btn-outline btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'aura' }))}><Icon name="plus" size={14} />{t('buyCredits')}</button>
         <button className="btn btn-outline btn-small" onClick={() => void daily()} disabled={hasCollectedDaily}>{hasCollectedDaily ? t('dailyDone') : t('dailyClaim', { count: aura ? AURA[aura.tier].stipend : 25 })}</button>
         <button className="btn btn-outline btn-small" onClick={() => { setBadgeStudioInitialId(undefined); setBadgeStudioOpen(true); }}><Icon name="spark" size={15} />{t('badgeStudio')}</button>
@@ -142,7 +151,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
         <button className="icon-btn bag-button" title={t('bag')} aria-label={t('bag')} onClick={() => setBagOpen(true)}><Icon name="grid" size={17} />{owned.length > 0 && <span className="bag-count">{owned.length}</span>}</button>
       </div>
     </div>
-    {kind === 'all' && !query && <div className="market-banner"><div className="market-banner-copy"><span className="banner-kicker">{t('marketBannerKicker')}</span><h2>{t('marketBannerTitle')}</h2><p>{t('marketBannerText')}</p><div className="banner-cta-row"><button className="btn btn-primary" onClick={() => setCreatorOpen(true)}><Icon name="palette" size={15} />{t('makeListing')}</button><button className="btn btn-outline" onClick={() => { setBadgeStudioInitialId(undefined); setBadgeStudioOpen(true); }}><Icon name="spark" size={15} />{t('badgeStudio')}</button></div></div><div className="banner-badge-stage" aria-hidden="true"><span className="banner-badge-glow"/><span className="banner-badge-chip"><i>✦</i> {t('badgeLabelExample')}</span><span className="banner-badge-dot banner-badge-dot-one"/><span className="banner-badge-dot banner-badge-dot-two"/></div></div>}
+    {kind === 'all' && !query && <div className="market-banner"><div className="market-banner-copy"><span className="banner-kicker">{t('marketBannerKicker')}</span><h2>{t('marketBannerTitle')}</h2><p>{t('marketBannerText')}</p><div className="banner-cta-row"><button className="btn btn-primary" onClick={() => setCreatorOpen(true)}><Icon name="palette" size={15} />{t('makeListing')}</button><button className="btn btn-outline" onClick={() => { setBadgeStudioInitialId(undefined); setBadgeStudioOpen(true); }}><Icon name="spark" size={15} />{t('badgeStudio')}</button></div></div><div className="banner-badge-stage" aria-hidden="true"><span className="banner-badge-glow"/><span className="banner-badge-orbit"/><span className="banner-badge-chip"><i>✦</i></span><span className="banner-badge-dot banner-badge-dot-one"/><span className="banner-badge-dot banner-badge-dot-two"/></div></div>}
     <div className="market-section-title"><h2>{kind === 'owned' ? t('bag') : kind === 'made' ? t('yourShop') : sort === 'featured' ? t('featured') : t(sort === 'latest' ? 'latest' : sort === 'popular' ? 'popular' : 'allItems')}</h2><span>{filtered.length.toLocaleString(lang)} {t('allItems').toLowerCase()}</span></div>
     {filtered.length ? <div className="product-grid">{filtered.map((l, index) => {
       const seller = db.users[l.sellerId];
@@ -184,7 +193,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
             <button type="button" className={`icon-btn fav-action ${favIds.includes(l.id) ? 'is-fav' : ''}`} title={t('favorites')} aria-label={t('favorites')} onClick={() => toggleFavoriteListing(user.id, l.id)}><Heart size={15} fill={favIds.includes(l.id) ? 'currentColor' : 'none'} /></button>
             <button type="button" className="icon-btn gift-action" title={t('sendGift')} aria-label={t('sendGift')} onClick={() => setGiftItem(l)}><Icon name="gift" size={15} /></button>
             {l.sellerId === user.id && l.kind === 'badge' && <button className="icon-btn" title={t('editBadge')} aria-label={t('editBadge')} onClick={() => { setBadgeStudioInitialId(l.id); setBadgeStudioOpen(true); }}><Icon name="palette" size={14} /></button>}
-            {l.sellerId === user.id && <button className="icon-btn danger-ghost" title={t('removeListing')} aria-label={t('removeListing')} onClick={() => remove(l)}><Icon name="trash" size={14} /></button>}
+            {l.sellerId === user.id && <button className="icon-btn danger-ghost" title={t('removeListing')} aria-label={t('removeListing')} onClick={() => setRemoveItem(l)}><Icon name="trash" size={14} /></button>}
           </div>
         </div>
       </article>;
@@ -195,7 +204,26 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     <CreatorModal open={creatorOpen} onClose={() => setCreatorOpen(false)} user={user} />
     <BagModal open={bagOpen} onClose={() => setBagOpen(false)} items={owned} user={user} onUse={useItem} />
     <GiftModal open={!!giftItem} onClose={() => setGiftItem(null)} listing={giftItem} balance={user.sparks} shared={!!user.serverBacked} people={Object.values(db.users).filter((person) => person.id !== user.id && person.id !== 'orbit-studio' && !person.bot && !chatControls.blocked.includes(person.id))} onGift={gift} />
+    <Modal open={!!removeItem} onClose={() => !removing && setRemoveItem(null)} title={t('removeListingConfirmV2')} subtitle={removeItem?.name} size="sm">
+      <div className="remove-listing-confirm"><span className="remove-confirm-icon"><Icon name="trash" size={19} /></span><p>{t('removeListingSubV2')}</p><p className="field-hint">{t('removeListingRefund')}</p></div>
+      <div className="modal-actions"><button className="btn btn-secondary" onClick={() => setRemoveItem(null)} disabled={removing}>{t('cancel')}</button><button className="btn btn-danger" onClick={() => void remove()} disabled={removing}>{removing ? t('loading') : t('removeListing')}</button></div>
+    </Modal>
+    <CreditHistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} user={user} />
   </div>;
+}
+
+function CreditHistoryModal({ open, onClose, user }: { open: boolean; onClose: () => void; user: User }) {
+  const { t, lang } = useI18n();
+  const sourceLabels: Record<string, string> = { purchase: 'creditSourcePurchase', creator_sale: 'creditSourceSale', daily_reward: 'creditSourceDaily', top_up: 'creditSourceTopUp', admin_grant: 'creditSourceGrant', refund: 'creditSourceRefund', seller_reversal: 'creditSourceAdjustment' };
+  const rows = user.creditHistory ?? [];
+  return <Modal open={open} onClose={onClose} title={t('creditHistory')} subtitle={t('creditHistorySub')} size="md">
+    {!user.serverBacked && <p className="field-hint">{t('creditHistoryLocal')}</p>}
+    {rows.length ? <div className="credit-history-list">{rows.map((item, index) => <article className="credit-history-row" key={`${item.createdAt}-${index}`}>
+      <span className={`credit-history-amount ${item.amount === null ? '' : item.amount > 0 ? 'is-positive' : 'is-negative'}`}>{item.amount === null ? '—' : `${item.amount > 0 ? '+' : ''}${item.amount.toLocaleString(lang)}`}</span>
+      <span className="credit-history-copy"><b>{t(sourceLabels[item.source] ?? 'creditSourceOther')}</b><small>{item.createdAt ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(item.createdAt) : t('creditDateUnknown')}</small></span>
+      <span className="credit-history-device">{item.deviceLabel ?? t('creditDeviceUnknown')}</span>
+    </article>)}</div> : <div className="inline-empty"><p>{t('creditHistoryEmpty')}</p></div>}
+  </Modal>;
 }
 
 function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => void; user: User }) {

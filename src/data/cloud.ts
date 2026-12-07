@@ -1,5 +1,5 @@
 import { db } from './db';
-import type { BadgeData, FrameData, Hub, Message, Presence, Role, Room, ThemeData, User } from './types';
+import type { BadgeData, CreditTransaction, FrameData, Hub, Message, Presence, Role, Room, ThemeData, User } from './types';
 import { requireSupabase } from '../lib/supabase';
 import { AppError } from './errors';
 import { replaceRemoteBlocks, setRemoteBlocked } from './chatControls';
@@ -79,7 +79,17 @@ type MarketSnapshot = {
   wallet: { sparks: number; daily_claimed_on: string | null };
   purchases: { listing_id: string; gifted_by: string | null }[];
   gift_totals: Record<string, number>;
+  credit_history?: { amount: number | null; source: string; device_label: string | null; created_at: string }[];
 };
+
+function coarseDeviceLabel(): string {
+  const ua = navigator.userAgent;
+  const platform = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Boshqa qurilma';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Chrome';
+  if (platform === 'Windows' && browser === 'Safari') return 'Boshqa qurilma';
+  if (platform === 'Android' && browser === 'Safari') return 'Android · Chrome';
+  return `${platform} · ${browser}`;
+}
 
 function mapMarketListing(row: MarketRow, previous?: Listing): Listing {
   const design = row.design ?? {};
@@ -138,6 +148,7 @@ export async function syncRemoteMarket(userId: string): Promise<void> {
       user.lastDaily = snapshot.wallet.daily_claimed_on ? Date.parse(`${snapshot.wallet.daily_claimed_on}T12:00:00Z`) : 0;
       user.inventory = [...new Set(snapshot.purchases.map((purchase) => purchase.listing_id))];
       user.giftsReceived = [...new Set(snapshot.purchases.filter((purchase) => !!purchase.gifted_by).map((purchase) => purchase.listing_id))].slice(-200);
+      user.creditHistory = (snapshot.credit_history ?? []).map((item): CreditTransaction => ({ amount: typeof item.amount === 'number' ? item.amount : null, source: item.source, deviceLabel: item.device_label, createdAt: Date.parse(item.created_at) }));
     }
   });
 }
@@ -165,7 +176,7 @@ export async function updateRemoteBadgeListing(userId: string, listingId: string
 
 export async function purchaseRemoteListing(userId: string, listingId: string, giftTo?: string): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.rpc('purchase_market_listing', { item_id: listingId, gift_to: giftTo ?? null });
+  const { error } = await client.rpc('purchase_market_listing', { item_id: listingId, gift_to: giftTo ?? null, device_label: coarseDeviceLabel() });
   if (error) throw mapMarketError(error);
   await syncRemoteMarket(userId);
 }

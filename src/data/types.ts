@@ -11,6 +11,13 @@ export interface AuraSub {
   renews: number;
 }
 
+export interface CreditTransaction {
+  amount: number | null;
+  source: 'purchase' | 'creator_sale' | 'daily_reward' | 'top_up' | 'admin_grant' | 'refund' | 'seller_reversal' | string;
+  deviceLabel: string | null;
+  createdAt: number;
+}
+
 export interface GiftRecord {
   listingId: ID;
   listingName?: string;
@@ -64,6 +71,7 @@ export interface User {
   ring: boolean;
   lastDaily: number;
   lastStipend: number;
+  creditHistory?: CreditTransaction[];
   auth?: { salt: string; hash: string; iter: number };
 }
 

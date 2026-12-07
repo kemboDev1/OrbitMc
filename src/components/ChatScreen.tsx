@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BellOff, Camera, Clock, Crown, Mic, PanelLeftClose, PanelLeftOpen, Smile, Sparkles, Square, Trash2, Video } from 'lucide-react';
+import { BellOff, Camera, Clock, Crown, Mic, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Smile, Sparkles, Square, Trash2, Video } from 'lucide-react';
 import type { DB, Message, User } from '../data/types';
 import { addReaction, canDeleteMessageForEveryone, canPostInChannel, deleteMessage, editMessage, loadOlderMessages, parseDM, pinMessage, sendMessage, setUserBlocked, startDM, updateRead, votePoll } from '../data/chat';
 import { addRoom, leaveHub } from '../data/hubs';
@@ -779,7 +779,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
           <input ref={imageRef} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={attachPicture} />
           <input ref={gifRef} hidden type="file" accept="image/gif" onChange={attachPicture} />
           <input ref={videoRef} hidden type="file" accept="video/*" onChange={attachVideo} />
-          <button className={cx('composer-icon composer-more-btn', attachOpen && 'active')} type="button" title={t('attachMore')} aria-label={t('attachMore')} aria-expanded={attachOpen} onClick={() => { setAttachOpen((v) => !v); setEmojiOpen(false); }}><Icon name={attachOpen ? 'close' : 'plus'} size={18} /></button>
+          <button className={cx('composer-icon composer-more-btn', attachOpen && 'active')} type="button" title={t('attachMore')} aria-label={t('attachMore')} aria-expanded={attachOpen} onClick={() => { setAttachOpen((v) => !v); setEmojiOpen(false); }}>{attachOpen ? <Icon name="close" size={17} /> : <MoreHorizontal size={19} />}</button>
           {!isSuspended && !blockedConversation && !isBroadcastLocked && <button className="composer-icon composer-poll-btn" type="button" title={t('createPoll')} aria-label={t('createPoll')} onClick={() => { setPollOpen(true); setAttachOpen(false); setEmojiOpen(false); }}><Icon name="barChart" size={17} /></button>}
           <div className="composer-rail">
             <button className="composer-icon" type="button" title={t('attach')} aria-label={t('attach')} disabled={imageBusy} onClick={() => imageRef.current?.click()}><Icon name="image" size={18} /></button>

@@ -88,6 +88,8 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     const nextSparks = Math.min(99_999, (wallet?.sparks ?? 300) + Number(order.sparks_amount));
     await admin.from("market_wallets").upsert({ user_id: order.user_id, sparks: nextSparks });
+    const { error: ledgerError } = await admin.from("market_credit_transactions").insert({ user_id: order.user_id, amount: nextSparks - (wallet?.sparks ?? 300), source: "top_up" });
+    if (ledgerError) return json({ error: "Failed to record credit change" }, 500);
   }
 
   return json({ fulfilled: true, orderId });

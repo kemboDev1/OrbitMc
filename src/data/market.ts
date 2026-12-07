@@ -219,6 +219,14 @@ export function removeListing(userId: string, listingId: string): void | Promise
     const actor = d.users[userId];
     if (!l || (l.sellerId !== userId && !actor?.isAdmin)) throw new AppError('err.notMember');
     l.removed = true;
+    for (const user of Object.values(d.users)) {
+      user.inventory = user.inventory.filter((id) => id !== listingId);
+      user.giftsReceived = user.giftsReceived?.filter((id) => id !== listingId);
+      if (user.theme === listingId) user.theme = null;
+      if (user.frame === listingId) user.frame = null;
+      if (user.stickerPack === listingId) user.stickerPack = null;
+      if (user.badge === listingId) user.badge = null;
+    }
   });
 }
 
