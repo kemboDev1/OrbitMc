@@ -273,6 +273,7 @@ const ru: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   storageExpandedHelp: 'Приложение использует расширенное хранилище браузера.',
   storageFallbackHelp: 'В этом браузере мало места. Попробуйте открыть приложение в другом браузере.',
   hubGroupCode: 'Код группы (необязательно)', hubGroupCodeExample: 'Например, GW126',
+  adminGift: 'Выбрать подарок', adminGiftChoose: 'Товар магазина', adminGiftHint: 'Товар бесплатно появится в коллекции пользователя.', adminGiftSend: 'Отправить подарок',
   reloadApp: 'Перезагрузить приложение',
 };
 

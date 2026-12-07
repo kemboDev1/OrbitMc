@@ -330,6 +330,11 @@ export async function adminRemoteSetHubLocked(userId: string, hubId: string, loc
   await syncRemoteHubs(userId);
 }
 
+export async function adminRemoteGiftListing(targetUserId: string, listingId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_gift_shop_listing', { target_user_id: targetUserId, target_listing_id: listingId });
+  if (error) throw mapMarketError(error, 'err.notMember');
+}
+
 export async function updateRemoteHubGroupCode(userId: string, hubId: string, groupCode: string | null): Promise<void> {
   const { error } = await requireSupabase().rpc('set_hub_group_code', { target_hub_id: hubId, next_group_code: groupCode });
   if (error) throw mapHubError(error, 'err.notMember');

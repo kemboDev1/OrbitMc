@@ -272,6 +272,7 @@ const uz: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   storageExpandedHelp: 'Ilova kengaytirilgan brauzer xotirasidan foydalanmoqda.',
   storageFallbackHelp: 'Brauzerning saqlash imkoniyati cheklangan. Boshqa brauzerda ochib ko‘ring.',
   hubGroupCode: 'Guruh kodi (ixtiyoriy)', hubGroupCodeExample: 'Masalan, GW126',
+  adminGift: 'Sovg‘a tanlash', adminGiftChoose: 'Do‘kon buyumi', adminGiftHint: 'Buyum uning to‘plamiga bepul qo‘shiladi.', adminGiftSend: 'Sovg‘ani yuborish',
   reloadApp: 'Ilovani qayta yuklash',
 };
 

@@ -1,8 +1,8 @@
 import { db } from './db';
 import { AppError } from './errors';
 import { saveCosmetics } from './cosmetics';
-import { adminRemoteDeleteUser, adminRemoteGrantSparks, adminRemoteSetHubLocked, adminRemoteSetListingActive, adminRemoteSetRole } from './cloud';
-import type { AuraTier, DB, ID, User } from './types';
+import { adminRemoteDeleteUser, adminRemoteGiftListing, adminRemoteGrantSparks, adminRemoteSetHubLocked, adminRemoteSetListingActive, adminRemoteSetRole } from './cloud';
+import type { AuraTier, DB, ID, Listing, User } from './types';
 
 export function isAdminUser(user?: User | null): boolean {
   if (!user) return false;
@@ -59,6 +59,27 @@ export async function adminAdjustSparks(actorId: ID, targetUserId: ID, delta: nu
     const u = d.users[targetUserId];
     if (!u) throw new AppError('err.notMember');
     u.sparks = Math.max(0, Math.min(99_999, u.sparks + cleanDelta));
+  });
+}
+
+export async function adminGiftListing(actorId: ID, targetUserId: ID, listingId: ID): Promise<void> {
+  const state = db.get();
+  const actor = state.users[actorId];
+  const target = state.users[targetUserId];
+  const listing = state.listings[listingId];
+  if (!isAdminUser(actor) || !target || !listing || actorId === targetUserId || listing.removed) throw new AppError('err.notMember');
+  if (actor.serverBacked && target.serverBacked && listing.remote) {
+    await adminRemoteGiftListing(targetUserId, listingId);
+    return;
+  }
+  db.transaction((d) => {
+    const recipient = d.users[targetUserId];
+    const item = d.listings[listingId] as Listing | undefined;
+    if (!recipient || !item || recipient.inventory.includes(listingId) || item.removed) throw new AppError('alreadyOwned');
+    recipient.inventory.push(listingId);
+    recipient.giftsReceived = [...(recipient.giftsReceived ?? []), listingId].slice(-200);
+    recipient.giftsReceivedCount = (recipient.giftsReceivedCount ?? 0) + 1;
+    recipient.giftRecords = [{ listingId, listingName: item.name, listingKind: item.kind, fromId: actorId, fromUsername: actor.username, fromName: actor.name, at: Date.now() }, ...(recipient.giftRecords ?? [])].slice(0, 60);
   });
 }
 

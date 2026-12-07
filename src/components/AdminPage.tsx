@@ -4,6 +4,7 @@ import type { AuraTier, DB, Hub, User } from '../data/types';
 import {
   adminAdjustSparks,
   adminDeleteUser,
+  adminGiftListing,
   adminGrantAura,
   adminSetListingRemoved,
   adminSetHubLocked,
@@ -17,6 +18,7 @@ import {
 import { db as dbApi } from '../data/db';
 import { resetContactState } from '../data/chatControls';
 import { hasAura } from '../data/market';
+import { AppError } from '../data/errors';
 import { useI18n } from '../i18n';
 import { Avatar } from './Avatar';
 import { Icon } from './Icons';
@@ -31,6 +33,8 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
   const [tab, setTab] = useState<AdminTab>('overview');
   const [query, setQuery] = useState('');
   const [deleteUserTarget, setDeleteUserTarget] = useState<User | null>(null);
+  const [giftTarget, setGiftTarget] = useState<User | null>(null);
+  const [giftListingId, setGiftListingId] = useState('');
   const [sparkAmount, setSparkAmount] = useState('500');
   const [browserQuota, setBrowserQuota] = useState<number | null>(null);
   useEffect(() => {
@@ -198,6 +202,7 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
                 </button>
               </div>
               {u.id !== user.id && <>
+                <button type="button" className="btn btn-outline btn-small" onClick={() => { setGiftTarget(u); setGiftListingId(Object.values(db.listings).find((item) => !item.removed)?.id ?? ''); }}><Icon name="gift" size={14} />{t('adminGift')}</button>
                 <select
                   className="sort-select"
                   aria-label="Role"
@@ -307,6 +312,24 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
             .then(() => { resetContactState(user.id, deletedId); setDeleteUserTarget(null); tell(t('contactNameReset'), 'good'); })
             .catch(() => tell(t('err.generic'), 'bad'));
         }}>{t('delete')}</button>
+      </div>
+    </Modal>
+
+    <Modal open={!!giftTarget} onClose={() => setGiftTarget(null)} title={t('adminGift')} subtitle={giftTarget ? `${giftTarget.name} · @${giftTarget.username}` : ''} size="sm">
+      <div className="stack-form">
+        <label className="field-label">{t('adminGiftChoose')}<select className="sort-select" value={giftListingId} onChange={(e) => setGiftListingId(e.target.value)}>
+          {Object.values(db.listings).filter((item) => !item.removed && (!user.serverBacked || (item.remote && giftTarget?.serverBacked))).map((item) => <option key={item.id} value={item.id}>{item.name} · {t(item.kind)}</option>)}
+        </select></label>
+        <p className="subtle-empty">{t('adminGiftHint')}</p>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => setGiftTarget(null)}>{t('cancel')}</button>
+          <button type="button" className="btn btn-primary" disabled={!giftTarget || !giftListingId} onClick={() => {
+            if (!giftTarget || !giftListingId) return;
+            void adminGiftListing(user.id, giftTarget.id, giftListingId)
+              .then(() => { setGiftTarget(null); tell(t('giftSent'), 'good'); })
+              .catch((e) => tell(e instanceof AppError ? t(e.key) : t('err.generic'), 'bad'));
+          }}><Icon name="gift" size={14} />{t('adminGiftSend')}</button>
+        </div>
       </div>
     </Modal>
   </div>;

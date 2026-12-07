@@ -271,6 +271,7 @@ const en = {
   storageExpandedHelp: 'The app is using expanded browser storage.',
   storageFallbackHelp: 'This browser has limited storage. Try opening the app in another browser.',
   hubGroupCode: 'Group code (optional)', hubGroupCodeExample: 'For example, GW126',
+  adminGift: 'Choose a gift', adminGiftChoose: 'Shop item', adminGiftHint: 'This adds the item to their collection for free.', adminGiftSend: 'Send gift',
   reloadApp: 'Reload app',
 } as const;
 
