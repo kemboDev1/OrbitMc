@@ -1,12 +1,12 @@
 import { Award, Palette, Sparkles, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AuraTier, DB, Hub, User } from '../data/types';
 import {
   adminAdjustSparks,
-  adminDeleteHub,
   adminDeleteUser,
   adminGrantAura,
   adminSetListingRemoved,
+  adminSetHubLocked,
   adminSetUserRole,
   adminToggleHubPublic,
   adminToggleListingFeatured,
@@ -30,9 +30,12 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
   const { t, lang } = useI18n();
   const [tab, setTab] = useState<AdminTab>('overview');
   const [query, setQuery] = useState('');
-  const [deleteHubTarget, setDeleteHubTarget] = useState<Hub | null>(null);
   const [deleteUserTarget, setDeleteUserTarget] = useState<User | null>(null);
   const [sparkAmount, setSparkAmount] = useState('500');
+  const [browserQuota, setBrowserQuota] = useState<number | null>(null);
+  useEffect(() => {
+    void navigator.storage?.estimate?.().then((estimate) => setBrowserQuota(estimate.quota ?? null)).catch(() => setBrowserQuota(null));
+  }, []);
 
   const stats = useMemo(() => getWorkspaceStats(db), [db]);
   const users = useMemo(
@@ -61,6 +64,8 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
 
   const bytes = dbApi.bytes();
   const storageText = bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(2)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  const storageLimit = dbApi.usesIndexedDB() ? browserQuota : 1_800_000;
+  const storageLimitText = storageLimit ? `${(storageLimit / 1_000_000).toFixed(1)} MB` : t('storageExpanded');
 
   const runCheck = () => {
     const brokenRooms = Object.values(db.hubs).filter((h) => h.rooms.length === 0).length;
@@ -223,14 +228,18 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
           <div className="admin-row-main">
             <span className="hub-side-symbol" style={{ '--hub-hue': h.hue } as React.CSSProperties}>{h.emoji}</span>
             <div className="admin-row-copy">
-              <div className="admin-row-title"><b>{h.name}</b><span className="aura-pill">{h.public ? t('publicHub') : t('privateHub')}</span></div>
+              <div className="admin-row-title"><b>{h.name}</b><span className="aura-pill">{h.public ? t('publicHub') : t('privateHub')}</span>{h.adminLocked && <span className="danger-pill">{t('hubLocked')}</span>}</div>
               <small>{Object.keys(h.members).length} {t('members').toLowerCase()} · {h.rooms.length} {t('rooms').toLowerCase()} · {db.users[h.ownerId]?.name ?? 'OrbitMc'}</small>
             </div>
           </div>
           <div className="admin-row-actions">
             {h.members[user.id] && <button className="btn btn-outline btn-small" onClick={() => onOpenHub(h)}>{t('viewHub')}</button>}
             {!h.remote && <button className="btn btn-ghost btn-small" onClick={() => { adminToggleHubPublic(user.id, h.id); tell(t('hubUpdated'), 'good'); }}>{h.public ? t('adminMakePrivate') : t('adminMakePublic')}</button>}
-            {!h.remote && <button className="btn btn-danger-outline btn-small" onClick={() => setDeleteHubTarget(h)}>{t('adminDeleteHub')}</button>}
+            <button className={`btn btn-small ${h.adminLocked ? 'btn-outline' : 'btn-danger-outline'}`} onClick={() => {
+              void adminSetHubLocked(user.id, h.id, !h.adminLocked)
+                .then(() => tell(t(h.adminLocked ? 'hubUnlocked' : 'hubLocked'), 'good'))
+                .catch(() => tell(t('err.generic'), 'bad'));
+            }}>{t(h.adminLocked ? 'unlockHub' : 'lockHub')}</button>
           </div>
         </div>
       ))}
@@ -254,7 +263,11 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
           </div>
           <div className="admin-row-actions">
             {!l.remote && <button className="btn btn-outline btn-small" onClick={() => { adminToggleListingFeatured(user.id, l.id); tell(t('presenceUpdated'), 'good'); }}>{l.featured ? t('adminUnfeature') : t('adminFeature')}</button>}
-            {!l.remote && <button className={`btn btn-small ${l.removed ? 'btn-primary' : 'btn-danger-outline'}`} onClick={() => { adminSetListingRemoved(user.id, l.id, !l.removed); tell(t('presenceUpdated'), 'good'); }}>{l.removed ? t('adminRestore') : t('removeListing')}</button>}
+            <button className={`btn btn-small ${l.removed ? 'btn-primary' : 'btn-danger-outline'}`} onClick={() => {
+              void adminSetListingRemoved(user.id, l.id, !l.removed)
+                .then(() => tell(t(l.removed ? 'assetRestored' : 'assetDisabled'), 'good'))
+                .catch(() => tell(t('err.generic'), 'bad'));
+            }}>{t(l.removed ? 'adminRestore' : 'disableAsset')}</button>
           </div>
         </div>
       ))}
@@ -263,8 +276,9 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
     {tab === 'system' && <div className="admin-system-grid">
       <section className="admin-panel-card">
         <h3>{t('storage')}</h3>
-        <p className="admin-system-stat">{storageText} / 1.8 MB</p>
-        <div className="admin-storage-bar"><span style={{ width: `${Math.min(100, Math.round((bytes / 1_800_000) * 100))}%` }} /></div>
+        <p className="admin-system-stat">{storageText} / {storageLimitText}</p>
+        <div className="admin-storage-bar"><span style={{ width: `${storageLimit ? Math.min(100, Math.round((bytes / storageLimit) * 100)) : Math.min(100, Math.round((bytes / 1_800_000) * 100))}%` }} /></div>
+        <small>{t(dbApi.usesIndexedDB() ? 'storageExpandedHelp' : 'storageFallbackHelp')}</small>
         <div className="admin-system-actions">
           <button className="btn btn-primary btn-small" onClick={runCheck}><Icon name="shield" size={14} />{t('adminHealthCheck')}</button>
           <button className="btn btn-outline btn-small" onClick={() => {
@@ -282,13 +296,6 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
         <p className="admin-sync-pill"><Icon name="check" size={14} />{t('adminHealthOk')} · {stats.auraUsers} Orbit+ active</p>
       </section>
     </div>}
-
-    <Modal open={!!deleteHubTarget} onClose={() => setDeleteHubTarget(null)} title={t('adminDeleteHub')} subtitle={deleteHubTarget?.name} size="sm">
-      <div className="modal-actions">
-        <button className="btn btn-secondary" onClick={() => setDeleteHubTarget(null)}>{t('cancel')}</button>
-        <button className="btn btn-danger" onClick={() => { if (deleteHubTarget) { adminDeleteHub(user.id, deleteHubTarget.id); setDeleteHubTarget(null); tell(t('hubLeft'), 'good'); } }}>{t('delete')}</button>
-      </div>
-    </Modal>
 
     <Modal open={!!deleteUserTarget} onClose={() => setDeleteUserTarget(null)} title={t('deleteAccount')} subtitle={deleteUserTarget ? t('deleteAccountConfirm', { name: deleteUserTarget.username }) : ''} size="sm">
       <div className="modal-actions">

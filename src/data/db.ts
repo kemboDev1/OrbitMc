@@ -14,7 +14,7 @@ function validDB(x: unknown): x is DB {
   if (!record(x)) return false;
   const d = x as Partial<DB>;
   if (d.v !== 1 || !record(d.users) || !record(d.hubs) || !record(d.msgs) || !record(d.listings) || !record(d.reads) || !record(d.dms) || !record(d.guard)) return false;
-  try { if (JSON.stringify(x).length > 1_800_000) return false; } catch { return false; }
+  try { JSON.stringify(x); } catch { return false; }
   const users = d.users as Record<string, User>;
 
   for (const [id, raw] of Object.entries(d.users)) {
@@ -31,7 +31,7 @@ function validDB(x: unknown): x is DB {
   for (const [id, raw] of Object.entries(d.hubs)) {
     if (!idKey(id) || !record(raw)) return false;
     const h = raw as DB['hubs'][string];
-    if (h.id !== id || !text(h.name, LIMITS.hubName) || h.name.length < 2 || !text(h.about, LIMITS.hubAbout) || typeof h.emoji !== 'string' || h.emoji.length > 8 || typeof h.hue !== 'number' || !Number.isFinite(h.hue) || !idKey(h.ownerId) || !users[h.ownerId] || typeof h.public !== 'boolean' || !/^[a-z0-9]{6,32}$/i.test(h.invite) || typeof h.createdAt !== 'number' || !Number.isFinite(h.createdAt) || !record(h.members) || !Array.isArray(h.rooms) || h.rooms.length < 1 || h.rooms.length > 100 || h.members[h.ownerId] !== 'owner') return false;
+    if (h.id !== id || !text(h.name, LIMITS.hubName) || h.name.length < 2 || !text(h.about, LIMITS.hubAbout) || typeof h.emoji !== 'string' || h.emoji.length > 8 || typeof h.hue !== 'number' || !Number.isFinite(h.hue) || !idKey(h.ownerId) || !users[h.ownerId] || typeof h.public !== 'boolean' || h.adminLocked !== undefined && typeof h.adminLocked !== 'boolean' || !/^[a-z0-9]{6,32}$/i.test(h.invite) || typeof h.createdAt !== 'number' || !Number.isFinite(h.createdAt) || !record(h.members) || !Array.isArray(h.rooms) || h.rooms.length < 1 || h.rooms.length > 100 || h.members[h.ownerId] !== 'owner') return false;
     for (const [member, role] of Object.entries(h.members)) if (!users[member] || !['owner', 'mod', 'member'].includes(role)) return false;
     for (const room of h.rooms) if (!record(room) || !idKey(room.id) || !text(room.name, LIMITS.roomName) || room.name.length < 2 || !['text', 'broadcast'].includes(room.kind) || !text(room.topic, LIMITS.topic)) return false;
   }
@@ -63,7 +63,8 @@ function validDB(x: unknown): x is DB {
 /**
  * The local store is a cache for the authenticated account and UI preferences.
  */
-export const dbStore = createStore<DB>(makeSeed(), 'sado:db', validDB);
+export const dbStore = createStore<DB>(makeSeed(), 'sado:db', validDB, { indexedDB: true });
+export const dbReady = dbStore.ready;
 
 function addStudioCatalog(data: DB): boolean {
   const starter = makeSeed();
@@ -77,7 +78,12 @@ function addStudioCatalog(data: DB): boolean {
   return changed;
 }
 
-if (addStudioCatalog(dbStore.get())) dbStore.set(dbStore.get());
+function normalizeStartupData() {
+  const data = dbStore.get();
+  const catalogChanged = addStudioCatalog(data);
+  const profilesChanged = removeBuiltInProfiles(data);
+  if (catalogChanged || profilesChanged) dbStore.set(data);
+}
 
 function removeBuiltInProfiles(data: DB): boolean {
   const botIds = new Set(Object.values(data.users).filter((user) => user.bot).map((user) => user.id));
@@ -136,7 +142,7 @@ function removeBuiltInProfiles(data: DB): boolean {
   return true;
 }
 
-if (removeBuiltInProfiles(dbStore.get())) dbStore.set(dbStore.get());
+void dbReady.then(normalizeStartupData);
 
 export const db = {
   use: dbStore.use,
@@ -145,7 +151,7 @@ export const db = {
   transaction(fn: (copy: DB) => void): DB {
     const copy = structuredClone(dbStore.get());
     fn(copy);
-    if (JSON.stringify(copy).length > 1_800_000) throw new AppError('err.storageFull');
+    if (!dbStore.usesIndexedDB() && JSON.stringify(copy).length > 1_800_000) throw new AppError('err.storageFull');
     dbStore.set(copy);
     return copy;
   },
@@ -169,7 +175,7 @@ export const db = {
     return JSON.stringify({ format: 'sado-backup', version: 1, exportedAt: new Date().toISOString(), data: bundle }, null, 2);
   },
   importJSON(textValue: string): void {
-    if (textValue.length > 3_600_000) throw new AppError('backupError');
+    if (textValue.length > (dbStore.usesIndexedDB() ? 50_000_000 : 3_600_000)) throw new AppError('backupError');
     const parsed: unknown = JSON.parse(textValue);
     if (!record(parsed) || parsed.format !== 'sado-backup' || parsed.version !== 1 || !('data' in parsed)) throw new AppError('backupError');
     const candidate = parsed.data;
@@ -186,11 +192,13 @@ export const db = {
       return 0;
     }
   },
+  usesIndexedDB(): boolean {
+    return dbStore.usesIndexedDB();
+  },
+  persistenceError(): string | null {
+    return dbStore.persistenceError();
+  },
   clearStorage(): void {
-    try {
-      local?.removeItem('sado:db');
-    } catch {
-      /* best-effort */
-    }
+    try { local?.removeItem('sado:db'); } catch { /* best-effort */ }
   },
 };

@@ -86,6 +86,8 @@ export interface Hub {
   public: boolean;
   invite: string;
   createdAt: number;
+  /** Admin-only moderation state; the hub history remains readable by members. */
+  adminLocked?: boolean;
   /** True when the community and rooms are stored in Supabase. */
   remote?: true;
 }

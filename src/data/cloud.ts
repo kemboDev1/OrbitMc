@@ -57,7 +57,7 @@ interface HubMessageRow {
 
 interface RemoteHubRow {
   id: string; name: string; about: string; emoji: string; hue: number; ownerId: string; public: boolean;
-  invite: string; createdAt: number; members: Record<string, Role>; rooms: Room[]; remote: true;
+  invite: string; createdAt: number; members: Record<string, Role>; rooms: Room[]; adminLocked?: boolean; remote: true;
 }
 
 function conversationId(a: string, b: string): string {
@@ -317,6 +317,17 @@ export async function syncRemoteHubs(userId: string): Promise<void> {
     for (const hub of remoteHubs) for (const room of hub.rooms) state.msgs[room.id] ??= [];
     if (!state.users[userId]?.serverBacked) return;
   });
+}
+
+export async function adminRemoteSetListingActive(listingId: string, active: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_set_listing_active', { target_listing_id: listingId, next_active: active });
+  if (error) throw new AppError('err.notMember');
+}
+
+export async function adminRemoteSetHubLocked(userId: string, hubId: string, locked: boolean): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_set_hub_locked', { target_hub_id: hubId, next_locked: locked });
+  if (error) throw new AppError('err.notMember');
+  await syncRemoteHubs(userId);
 }
 
 export async function syncRemoteHubMessages(userId: string, roomId?: string): Promise<void> {

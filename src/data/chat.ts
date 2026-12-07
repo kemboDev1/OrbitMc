@@ -49,6 +49,7 @@ export function canPostInChannel(channel: string, userId: string): boolean {
   for (const hub of Object.values(db.get().hubs)) {
     const room = hub.rooms.find((r) => r.id === channel);
     if (room) {
+      if (hub.adminLocked) return false;
       if (room.kind === 'broadcast') return ['owner', 'mod'].includes(hub.members[userId] ?? '');
       return true;
     }

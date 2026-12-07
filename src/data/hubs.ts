@@ -137,6 +137,7 @@ export function updateHub(hubId: string, userId: string, patch: { name?: string;
 
 export function joinHub(hubId: string, userId: string): void | Promise<void> {
   const existing = db.get().hubs[hubId];
+  if (existing?.adminLocked) throw new AppError('err.hubLocked');
   if (existing?.remote) return joinRemoteHub(userId, hubId);
   db.transaction((d) => {
     const hub = d.hubs[hubId];
@@ -147,6 +148,7 @@ export function joinHub(hubId: string, userId: string): void | Promise<void> {
 
 export function joinInvite(invite: string, userId: string): Hub | null | Promise<Hub | null> {
   const hub = Object.values(db.get().hubs).find((h) => h.invite === invite);
+  if (hub?.adminLocked) throw new AppError('err.hubLocked');
   if (!hub) return db.get().users[userId]?.serverBacked ? joinRemoteInvite(userId, invite) : null;
   db.transaction((d) => {
     const found = d.hubs[hub.id];

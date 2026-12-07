@@ -1,7 +1,7 @@
 import { db } from './db';
 import { AppError } from './errors';
 import { saveCosmetics } from './cosmetics';
-import { adminRemoteDeleteUser, adminRemoteGrantSparks, adminRemoteSetRole } from './cloud';
+import { adminRemoteDeleteUser, adminRemoteGrantSparks, adminRemoteSetHubLocked, adminRemoteSetListingActive, adminRemoteSetRole } from './cloud';
 import type { AuraTier, DB, ID, User } from './types';
 
 export function isAdminUser(user?: User | null): boolean {
@@ -137,12 +137,29 @@ export function adminToggleListingFeatured(actorId: ID, listingId: ID): boolean 
   return featured;
 }
 
-export function adminSetListingRemoved(actorId: ID, listingId: ID, removed: boolean): void {
+export async function adminSetListingRemoved(actorId: ID, listingId: ID, removed: boolean): Promise<void> {
+  const before = db.get();
+  const actor = before.users[actorId];
+  const listing = before.listings[listingId];
+  if (!isAdminUser(actor) || !listing) throw new AppError('err.notMember');
+  if (actor.serverBacked && listing.remote) await adminRemoteSetListingActive(listingId, !removed);
   db.transaction((d) => {
     const actor = d.users[actorId];
     const listing = d.listings[listingId];
     if (!isAdminUser(actor) || !listing) throw new AppError('err.notMember');
     listing.removed = removed;
+  });
+}
+
+export async function adminSetHubLocked(actorId: ID, hubId: ID, locked: boolean): Promise<void> {
+  const before = db.get();
+  const actor = before.users[actorId];
+  const hub = before.hubs[hubId];
+  if (!isAdminUser(actor) || !hub) throw new AppError('err.notMember');
+  if (actor.serverBacked && hub.remote) await adminRemoteSetHubLocked(actorId, hubId, locked);
+  db.transaction((d) => {
+    if (!d.hubs[hubId]) throw new AppError('err.notMember');
+    d.hubs[hubId].adminLocked = locked;
   });
 }
 

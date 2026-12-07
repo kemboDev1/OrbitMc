@@ -19,7 +19,7 @@ export function HubPage({ db, user, onOpen, onCreate }: { db: DB; user: User; on
   const [query, setQuery] = useState('');
   const [managingHub, setManagingHub] = useState<Hub | null>(null);
   const joined = useMemo(() => Object.values(db.hubs).filter((h) => !!h.members[user.id]), [db.hubs, user.id]);
-  const discover = useMemo(() => Object.values(db.hubs).filter((h) => h.public && !h.members[user.id] && `${h.name} ${h.about}`.toLowerCase().includes(query.toLowerCase())), [db.hubs, user.id, query]);
+  const discover = useMemo(() => Object.values(db.hubs).filter((h) => h.public && !h.adminLocked && !h.members[user.id] && `${h.name} ${h.about}`.toLowerCase().includes(query.toLowerCase())), [db.hubs, user.id, query]);
   const join = async (h: Hub) => { try { await joinHub(h.id, user.id); tell(t('hubJoined'), 'good'); } catch (error) { tell(error instanceof AppError ? t(error.key) : t('err.generic'), 'bad'); } };
 
   return <div className="page-content hub-page">

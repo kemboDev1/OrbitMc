@@ -57,6 +57,10 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [browserQuota, setBrowserQuota] = useState<number | null>(null);
+  useEffect(() => {
+    void navigator.storage?.estimate?.().then((estimate) => setBrowserQuota(estimate.quota ?? null)).catch(() => setBrowserQuota(null));
+  }, []);
 
   useEffect(() => {
     setBanner(user.banner ?? (user.frame ? `frame:${user.frame}` : 'grad:cosmic'));
@@ -194,6 +198,8 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
     setInstallOpen(true);
   };
   const storageText = used >= 1_000_000 ? `${(used / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(used / 1000))} KB`;
+  const storageLimit = db.usesIndexedDB() ? browserQuota : 1_800_000;
+  const storageLimitText = storageLimit ? `${(storageLimit / 1_000_000).toFixed(1)} MB` : t('storageExpanded');
   const deviceSteps = device === 'ios' ? t('installIos') : device === 'android' ? t('installAndroid') : t('installDesktop');
   const adminOn = isAdminUser(user);
 
@@ -338,7 +344,7 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
           <ToggleRow title={t('birthdayPublic')} subtitle={t('birthdayLabel')} value={birthdayVisible} onChange={(v) => { setBirthdayVisible(v); void updateProfile(user.id, { name, bio, birthdayVisible: v }).then(() => tell(t('profileSaved'), 'good')).catch(() => tell(t('err.saveFailed'), 'bad')); }} />
           <div className="privacy-notice"><span className="privacy-icon"><Icon name="shield" size={18} /></span><div><b>{t('privacyHeading')}</b><p>{t('privacyDemo')}</p><p>{t('privacyAuth')}</p></div></div><div className="privacy-warning"><Icon name="info" size={16} /><p>{t('privacyWarning')}</p></div><div className="future-note"><span className="eyebrow">{t('launchLabel')}</span><p>{t('privacyLive')}</p></div></section>
 
-        <section className="settings-section" id="data"><div className="settings-section-head"><span className="section-index">05</span><div><h2>{t('dataTools')}</h2><p>{t('storage')}: {storageText}</p></div></div>
+        <section className="settings-section" id="data"><div className="settings-section-head"><span className="section-index">05</span><div><h2>{t('dataTools')}</h2><p>{t('storage')}: {storageText} / {storageLimitText}</p><small>{t(db.usesIndexedDB() ? 'storageExpandedHelp' : 'storageFallbackHelp')}</small></div></div>
           <div className="data-actions">
             <div className="data-action-row"><span className="data-action-icon"><Icon name="shield" size={17} /></span><div><b>{t('adminTitle')}</b><p>{t('adminSub')}</p></div><div className="admin-toggle-actions">{adminOn && <button className="btn btn-primary btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'admin' }))}>{t('admin')}</button>}<button className="btn btn-outline btn-small" onClick={() => { const next = toggleSelfAdminPreview(user.id); if (next) window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'admin' })); }}>{adminOn ? t('adminDisablePreview') : t('adminEnablePreview')}</button></div></div>
             <div className="data-action-row"><span className="data-action-icon"><Icon name="download" size={17} /></span><div><b>{t('exportData')}</b><p>{t('privacyDemo')}</p></div><button className="btn btn-outline btn-small" onClick={exportBackup}>{t('exportData')}</button></div>
