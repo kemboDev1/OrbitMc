@@ -6,6 +6,7 @@ import type { Hub, Role, Room, User } from './types';
 import { getAura } from './market';
 import {
   addRemoteHubRoom,
+  clearRemoteHubRoomHistory,
   createRemoteHub,
   joinRemoteHub,
   joinRemoteInvite,
@@ -254,6 +255,20 @@ export function kickHubMember(hubId: string, actorId: string, targetUserId: stri
     }
     delete hub.members[targetUserId];
   });
+}
+
+export function clearHubRoomHistory(hubId: string, roomId: string, actorId: string): number | Promise<number> {
+  const hub = db.get().hubs[hubId];
+  if (!hub || !['owner', 'mod'].includes(hub.members[actorId] ?? '') || !hub.rooms.some((room) => room.id === roomId)) {
+    throw new AppError('err.notMember');
+  }
+  if (hub.remote) return clearRemoteHubRoomHistory(roomId);
+  let deletedCount = 0;
+  db.transaction((state) => {
+    deletedCount = (state.msgs[roomId] ?? []).length;
+    state.msgs[roomId] = [];
+  });
+  return deletedCount;
 }
 
 export function membersOf(hubId: string): User[] {

@@ -13,6 +13,7 @@ import { fmtTime, uid, cx } from '../lib/util';
 import { useI18n } from '../i18n';
 import { Avatar, AvatarPile } from './Avatar';
 import { HubInviteModal, HubSettingsModal } from './HubPages';
+import { clearHubRoomHistory } from '../data/hubs';
 import { Icon } from './Icons';
 import { Modal } from './Modal';
 import { ProfileExplorerContent } from './ProfileExplorer';
@@ -20,9 +21,9 @@ import { tell, tellUndo } from './Toast';
 import { AppError } from '../data/errors';
 import { AURA, LIMITS } from '../config';
 import { clearHistory, deleteConversation, getMuteUntil, hiddenBefore, hideMessage, isMessageHidden, restoreHistory, setCustomNickname, setMutedFor, useChatControls } from '../data/chatControls';
-import { HubSymbol, VECTOR_BADGES, VectorBadge, VerifiedBadge } from './VectorAssets';
+import { HubSymbol, VectorBadge, VerifiedBadge } from './VectorAssets';
 
-const quickEmoji = ['🫶', '😂', '✨', '🤍', '👀', '🔥', '🎧', '🙌', '🥳', '💎', '⚡', '🚀', '🎨', '💬', '👏', '💙', '🌙', '☕'];
+const quickEmoji = ['😀', '😂', '🥹', '😍', '😎', '🥳', '🤔', '😭', '🫶', '❤️', '🧡', '💛', '💚', '💙', '💜', '🤍', '🔥', '✨', '⭐', '🎉', '👏', '🙌', '🤝', '👍', '👀', '💯', '🌷', '☀️', '🌙', '☕', '🍰', '🎓', '💻', '🎨', '🚀', '🏆'];
 
 export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, onOpenList }: {
   db: DB; user: User; channel: string | null; setChannel: (id: string) => void; onStartChat: () => void; onOpenList?: () => void;
@@ -36,7 +37,6 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const [editText, setEditText] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
-  const [emojiTab, setEmojiTab] = useState<'vectors' | 'emoji'>('vectors');
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const [messageMenuPosition, setMessageMenuPosition] = useState<{ left: number; top: number } | null>(null);
   const [activeMsgId, setActiveMsgId] = useState<string | null>(null);
@@ -541,8 +541,17 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const quote = (msg: Message) => { setReply(msg.id); setMoreFor(null); textareaRef.current?.focus(); };
   const jumpTo = (id: string) => { document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
 
-  const clearConversation = () => {
+  const clearConversation = async () => {
     if (!channel) return;
+    if (activeHub && canManageHub) {
+      try {
+        await clearHubRoomHistory(activeHub.id, channel, user.id);
+        setConfirmClear(false);
+        setConversationMenuOpen(false);
+        tell(t('hubHistoryCleared'), 'good');
+      } catch (err) { report(err); }
+      return;
+    }
     const previous = clearHistory(user.id, channel);
     setConfirmClear(false);
     setConversationMenuOpen(false);
@@ -616,6 +625,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
         <div className="conversation-tools">
           {activeHub && <button className={cx('icon-btn', roomsVisible && 'active')} aria-label={t(roomsVisible ? 'hideRooms' : 'showRooms')} title={t(roomsVisible ? 'hideRooms' : 'showRooms')} aria-pressed={roomsVisible} onClick={() => prefs.set({ rooms: !roomsVisible })}>{roomsVisible ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}</button>}
           {activeHub && canManageHub && <button className="icon-btn mobile-hub-manage" aria-label={t('hubSettings')} title={t('hubSettings')} onClick={() => setHubManageOpen(true)}><Icon name="sliders" size={16} /></button>}
+          {activeHub && canManageHub && <button className="icon-btn danger-ghost" aria-label={t('clearHubHistory')} title={t('clearHubHistory')} onClick={() => setConfirmClear(true)}><Icon name="trash" size={16} /></button>}
           {activeHub && <button className="icon-btn" aria-label={t('inviteCopy')} title={t('inviteCopy')} onClick={() => setInviteModalOpen(true)}><Icon name="link" size={15} /></button>}
           {activeHub && <span className="header-people"><AvatarPile people={people.filter((p) => p.presence === 'online')} limit={3} /></span>}
           {pinned.length > 0 && <button className={`icon-btn ${pinnedOpen ? 'active' : ''}`} aria-label={t('pinnedMessages')} title={t('pinnedMessages')} onClick={() => setPinnedOpen(true)}><Icon name="pin" size={16} /></button>}
@@ -721,63 +731,28 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
       <form className="composer-wrap" onSubmit={submit}>
         {emojiOpen && (
           <div className="composer-drawer" role="group" aria-label={t('emoji')}>
-            <div className="composer-drawer-head">
-              <button type="button" className={emojiTab === 'vectors' ? 'active' : ''} onClick={() => setEmojiTab('vectors')}>
-                <Sparkles size={13} />
-                <span>{t('stickerTab')}</span>
-              </button>
-              <button type="button" className={emojiTab === 'emoji' ? 'active' : ''} onClick={() => setEmojiTab('emoji')}>
-                <Smile size={13} />
-                <span>{t('emojiTab')}</span>
-              </button>
-            </div>
+            <div className="composer-drawer-head"><span><Smile size={14} />{t('emojiTab')}</span></div>
             <div className="composer-drawer-body">
-              {emojiTab === 'vectors' ? (
-                <>
-                  {ownedStickerPacks.map((pack) => (
-                    <div key={pack.id} className="composer-pack-group">
-                      <small>{pack.name}</small>
-                      <div className="composer-vector-grid">
-                        {pack.stickers?.map((badgeId, i) => (
-                          <button key={`${pack.id}-${badgeId}-${i}`} type="button" title={pack.name} onClick={async () => { try { await sendMessage({ channel, userId: user.id, text: '', sticker: badgeId, reply }); setReply(undefined); setEmojiOpen(false); } catch (err) { report(err); } }}>
-                            <VectorBadge id={badgeId} size="sm" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                  <div className="composer-pack-group">
-                    <small>{t('stickers')}</small>
-                    <div className="composer-vector-grid">
-                      {VECTOR_BADGES.slice(0, 12).map((badge) => (
-                        <button key={badge.id} type="button" title={badge.label} onClick={async () => { try { await sendMessage({ channel, userId: user.id, text: '', sticker: badge.id, reply }); setReply(undefined); setEmojiOpen(false); } catch (err) { report(err); } }}>
-                          <VectorBadge id={badge.id} size="sm" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="composer-emoji-grid">
-                  {quickEmoji.map((emoji, i) => (
-                    <button key={`${emoji}${i}`} type="button" onClick={() => { setComposer((v) => v + emoji); setEmojiOpen(false); textareaRef.current?.focus(); }}>
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="composer-emoji-grid">
+                {quickEmoji.map((emoji, i) => (
+                  <button key={`${emoji}${i}`} type="button" onClick={() => { setComposer((v) => v + emoji); setEmojiOpen(false); textareaRef.current?.focus(); }}>
+                    {emoji}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
 
         {attachOpen && !recording && !blockedConversation && !isSuspended && !isBroadcastLocked && (
           <div className="composer-attach-menu" role="menu" aria-label={t('attachMore')}>
+            <strong className="composer-tools-heading">{t('messageToolsTitle')}</strong>
             <button type="button" onClick={() => { setAttachOpen(false); imageRef.current?.click(); }}><Icon name="image" size={16} /><span>{t('attach')}</span></button>
             <button type="button" onClick={() => { setAttachOpen(false); gifRef.current?.click(); }}><span className="attach-gif-pill">GIF</span><span>{t('attachGif')}</span></button>
             <button type="button" onClick={() => { setAttachOpen(false); videoRef.current?.click(); }}><Camera size={16} /><span>{t('attachVideo')}</span></button>
             <button type="button" onClick={() => void startRoundVideo()}><Video size={16} /><span>{t('roundVideo')}</span></button>
             <button type="button" onClick={() => { setAttachOpen(false); setYoutubeOpen(true); }}><Icon name="link" size={16} /><span>{t('youtubeAttach')}</span></button>
-            <button type="button" onClick={() => { setAttachOpen(false); setPollOpen(true); }}><Icon name="barChart" size={16} /><span>{t('createPoll')}</span></button>
+            <span className="composer-format-heading">{t('messageFormatTitle')}</span>
             <div className="composer-attach-fmt">
               <button type="button" title={t('formatBold')} onClick={() => { setAttachOpen(false); wrapSelection('**', '**'); }}><b>B</b></button>
               <button type="button" title={t('formatCode')} onClick={() => { setAttachOpen(false); wrapSelection('`', '`'); }}><code>&lt;/&gt;</code></button>
@@ -805,6 +780,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
           <input ref={gifRef} hidden type="file" accept="image/gif" onChange={attachPicture} />
           <input ref={videoRef} hidden type="file" accept="video/*" onChange={attachVideo} />
           <button className={cx('composer-icon composer-more-btn', attachOpen && 'active')} type="button" title={t('attachMore')} aria-label={t('attachMore')} aria-expanded={attachOpen} onClick={() => { setAttachOpen((v) => !v); setEmojiOpen(false); }}><Icon name={attachOpen ? 'close' : 'plus'} size={18} /></button>
+          {!isSuspended && !blockedConversation && !isBroadcastLocked && <button className="composer-icon composer-poll-btn" type="button" title={t('createPoll')} aria-label={t('createPoll')} onClick={() => { setPollOpen(true); setAttachOpen(false); setEmojiOpen(false); }}><Icon name="barChart" size={17} /></button>}
           <div className="composer-rail">
             <button className="composer-icon" type="button" title={t('attach')} aria-label={t('attach')} disabled={imageBusy} onClick={() => imageRef.current?.click()}><Icon name="image" size={18} /></button>
             <button className="composer-gif" type="button" title={t('attachGif')} aria-label={t('attachGif')} disabled={imageBusy} onClick={() => gifRef.current?.click()}>GIF</button>
@@ -851,7 +827,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
     <HubInviteModal open={inviteModalOpen} onClose={() => setInviteModalOpen(false)} hub={activeHub} />
 
     <Modal open={!!confirmDelete} onClose={() => { setConfirmDelete(null); setConfirmDeleteEveryone(false); }} title={t('deleteConfirm')} subtitle={t(confirmDelete && canDeleteMessageForEveryone(confirmDelete.ch, confirmDelete, user.id) ? 'deleteConfirmSubOwn' : 'deleteConfirmSubOther')} size="sm">{confirmDelete && canDeleteMessageForEveryone(confirmDelete.ch, confirmDelete, user.id) && <label className="delete-everyone-toggle"><input type="checkbox" checked={confirmDeleteEveryone} onChange={(event) => setConfirmDeleteEveryone(event.target.checked)} /><span>{t('deleteForEveryone')}</span></label>}<div className="modal-actions"><button className="btn btn-secondary" onClick={() => { setConfirmDelete(null); setConfirmDeleteEveryone(false); }}>{t('cancel')}</button><button className="btn btn-danger" onClick={onDelete}>{t('delete')}</button></div></Modal>
-    <Modal open={confirmClear} onClose={() => setConfirmClear(false)} title={t('clearHistory')} subtitle={t('clearHistoryConfirm')} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setConfirmClear(false)}>{t('cancel')}</button><button className="btn btn-danger" onClick={clearConversation}>{t('clearHistory')}</button></div></Modal>
+    <Modal open={confirmClear} onClose={() => setConfirmClear(false)} title={t(activeHub && canManageHub ? 'clearHubHistory' : 'clearHistory')} subtitle={t(activeHub && canManageHub ? 'clearHubHistoryConfirm' : 'clearHistoryConfirm')} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setConfirmClear(false)}>{t('cancel')}</button><button className="btn btn-danger" onClick={() => void clearConversation()}>{t(activeHub && canManageHub ? 'clearHubHistory' : 'clearHistory')}</button></div></Modal>
     <Modal open={confirmDeleteChat} onClose={() => setConfirmDeleteChat(false)} title={t('deleteChat')} subtitle={t('deleteChatConfirm')} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setConfirmDeleteChat(false)}>{t('cancel')}</button><button className="btn btn-danger" onClick={deleteChatNow}>{t('deleteChat')}</button></div></Modal>
     <Modal open={confirmBlock} onClose={() => !blockBusy && setConfirmBlock(false)} title={t(blockedConversation ? 'unblockUser' : 'blockUser')} subtitle={t(blockedConversation ? 'unblockConfirm' : 'blockConfirm', { name: other.name })} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setConfirmBlock(false)} disabled={blockBusy}>{t('cancel')}</button><button className={blockedConversation ? 'btn btn-primary' : 'btn btn-danger'} onClick={() => void confirmBlockChange()} disabled={blockBusy}>{t(blockedConversation ? 'unblockUser' : 'blockUser')}</button></div></Modal>
     <Modal open={leaveOpen} onClose={() => setLeaveOpen(false)} title={t('leaveConfirm')} subtitle={t('leaveHubSub')} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setLeaveOpen(false)}>{t('cancel')}</button><button className="btn btn-danger" onClick={() => void confirmLeaveHub()}>{t('leaveHub')}</button></div></Modal>

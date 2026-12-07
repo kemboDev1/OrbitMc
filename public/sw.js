@@ -1,6 +1,6 @@
 /* OrbitMc service worker: makes the app installable and keeps the shell available offline. */
-const CACHE = 'sado-shell-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
+const CACHE = 'sado-shell-v2';
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg?v=20261208b', '/icons/icon-192.png?v=20261208b'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

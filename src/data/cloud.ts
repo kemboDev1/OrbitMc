@@ -353,6 +353,14 @@ export async function updateRemoteHubGroupCode(userId: string, hubId: string, gr
   await syncRemoteHubs(userId);
 }
 
+export async function clearRemoteHubRoomHistory(roomId: string): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('clear_hub_room_history', { target_room_id: roomId });
+  if (error) throw mapHubError(error, 'err.notMember');
+  const deletedCount = Number(data ?? 0);
+  db.transaction((state) => { state.msgs[roomId] = []; });
+  return Number.isFinite(deletedCount) ? deletedCount : 0;
+}
+
 export async function syncRemoteHubMessages(userId: string, roomId?: string): Promise<void> {
   const client = requireSupabase();
   const rooms = Object.values(db.get().hubs).filter((hub) => hub.remote && hub.members[userId]).flatMap((hub) => hub.rooms.map((room) => room.id));

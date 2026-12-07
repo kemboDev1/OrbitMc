@@ -126,7 +126,7 @@ export function CreateHubModal({ open, onClose, user, onCreated }: { open: boole
       </div>
     </div>}
     <label className="field-label">{t('hubName')}<input className="field-input" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.hubName} placeholder={t('hubName')} /></label>
-    <label className="field-label">{t('hubGroupCode')}<input className="field-input hub-code-input" value={groupCode} onChange={(e) => setGroupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} maxLength={12} placeholder={t('hubGroupCodeExample')} autoCapitalize="characters" /></label>
+    <label className="field-label">{t('hubGroupCode')}<input className="field-input hub-code-input" value={groupCode} onChange={(e) => setGroupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} maxLength={12} autoCapitalize="characters" /></label>
     <label className="field-label">{t('hubAbout')}<textarea className="field-input field-textarea" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={LIMITS.hubAbout} placeholder={t('hubAbout')} /></label>
     <div className="field-label">{t('hubEmoji')}
       <div className="symbol-picker">
@@ -146,6 +146,7 @@ export function CreateHubModal({ open, onClose, user, onCreated }: { open: boole
 export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boolean; onClose: () => void; hub: Hub; db: DB; user: User }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<'general' | 'rooms' | 'members'>('general');
+  const [kickTarget, setKickTarget] = useState<User | null>(null);
   const [name, setName] = useState(hub.name);
   const [about, setAbout] = useState(hub.about);
   const [groupCode, setGroupCode] = useState(hub.groupCode ?? '');
@@ -156,6 +157,14 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
   const [newRoomTopic, setNewRoomTopic] = useState('');
   const report = (e: unknown) => tell(e instanceof AppError ? t(e.key) : t('err.generic'), 'bad');
   const isOwner = hub.ownerId === user.id;
+  const confirmKick = async () => {
+    if (!kickTarget) return;
+    try {
+      await kickHubMember(hub.id, user.id, kickTarget.id);
+      tell(t('memberRemoved'), 'good');
+      setKickTarget(null);
+    } catch (err) { report(err); }
+  };
 
   const saveGeneral = async (e: FormEvent) => {
     e.preventDefault();
@@ -176,7 +185,7 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
     } catch (err) { report(err); }
   };
 
-  return <Modal open={open} onClose={onClose} title={hub.name} subtitle={t('hubSettings')} size="md">
+  return <><Modal open={open} onClose={onClose} title={hub.name} subtitle={t('hubSettings')} size="md">
     <div className="hub-manage-tabs">
       <button type="button" className={tab === 'general' ? 'active' : ''} onClick={() => setTab('general')}>{t('overview')}</button>
       <button type="button" className={tab === 'rooms' ? 'active' : ''} onClick={() => setTab('rooms')}>{t('rooms')} ({hub.rooms.length})</button>
@@ -185,7 +194,7 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
 
     {tab === 'general' && <form className="stack-form" onSubmit={saveGeneral}>
       <label className="field-label">{t('hubName')}<input className="field-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.hubName} /></label>
-      <label className="field-label">{t('hubGroupCode')}<input className="field-input hub-code-input" value={groupCode} onChange={(e) => setGroupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} maxLength={12} placeholder={t('hubGroupCodeExample')} autoCapitalize="characters" /></label>
+      <label className="field-label">{t('hubGroupCode')}<input className="field-input hub-code-input" value={groupCode} onChange={(e) => setGroupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} maxLength={12} autoCapitalize="characters" /></label>
       <label className="field-label">{t('hubAbout')}<textarea className="field-input field-textarea" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={LIMITS.hubAbout} /></label>
       {!hub.remote && <div className="field-label">{t('hubEmoji')}
         <div className="symbol-picker">
@@ -250,7 +259,7 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
                 <button type="button" className="btn btn-outline btn-small" onClick={async () => { try { const next: Exclude<Role, 'owner'> = role === 'mod' ? 'member' : 'mod'; await setHubMemberRole(hub.id, user.id, memberId, next); tell(t('memberRoleUpdated'), 'good'); } catch (err) { report(err); } }}>
                   {role === 'mod' ? t('demoteMember') : t('promoteMod')}
                 </button>
-                <button type="button" className="icon-btn danger-ghost" title={t('kickMember')} onClick={async () => { try { await kickHubMember(hub.id, user.id, memberId); tell(t('memberRemoved'), 'good'); } catch (err) { report(err); } }}>
+                <button type="button" className="icon-btn danger-ghost" title={t('kickMember')} aria-label={t('kickMember')} onClick={() => setKickTarget(person)}>
                   <Icon name="trash" size={14} />
                 </button>
               </div>
@@ -259,7 +268,7 @@ export function HubSettingsModal({ open, onClose, hub, db, user }: { open: boole
         );
       })}
     </div>}
-  </Modal>;
+  </Modal><Modal open={!!kickTarget} onClose={() => setKickTarget(null)} title={t('kickMember')} subtitle={t('kickMemberConfirm', { name: kickTarget?.name ?? '' })} size="sm"><div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={() => setKickTarget(null)}>{t('cancel')}</button><button type="button" className="btn btn-danger" onClick={() => void confirmKick()}>{t('kickMember')}</button></div></Modal></>;
 }
 
 export function PeoplePage({ db, user, onChat }: { db: DB; user: User; onChat: (id: string) => void }) {
