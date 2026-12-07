@@ -26,54 +26,7 @@ import { Modal } from './Modal';
 import { tell } from './Toast';
 import { VerifiedBadge } from './VectorAssets';
 import { AppError } from '../data/errors';
-
-export function bannerStyleFor(user: User, overrideBanner?: string): React.CSSProperties {
-  const b = overrideBanner !== undefined ? overrideBanner : user.banner;
-  if (b && b.startsWith('frame:')) {
-    const frame = db.get().listings[b.slice(6)]?.frame;
-    if (frame) {
-      const animated = (frame.motion ?? (frame.spin ? 'spin' : 'none')) !== 'none';
-      return {
-        backgroundImage: buildBannerFlowCss(frame),
-        backgroundSize: animated ? '200% 100%' : undefined,
-        '--frame-speed': frameSpeedDuration(frame.speed),
-      } as React.CSSProperties;
-    }
-  }
-  if (b && b.startsWith('grad:')) {
-    const found = BANNER_GRADIENTS.find((g) => g.id === b);
-    if (found) return { background: found.css };
-  }
-  if (b && (b.startsWith('data:image/') || /^https?:\/\//i.test(b))) {
-    return {
-      backgroundImage: `url(${b})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center center',
-      backgroundRepeat: 'no-repeat',
-    };
-  }
-  if (user.frame) {
-    const frame = db.get().listings[user.frame]?.frame;
-    if (frame) {
-      const animated = (frame.motion ?? (frame.spin ? 'spin' : 'none')) !== 'none';
-      return {
-        backgroundImage: buildBannerFlowCss(frame),
-        backgroundSize: animated ? '200% 100%' : undefined,
-        '--frame-speed': frameSpeedDuration(frame.speed),
-      } as React.CSSProperties;
-    }
-  }
-  return { '--cover-hue': user.hue } as React.CSSProperties;
-}
-
-export function bannerMotionClassFor(user: User, overrideBanner?: string): string {
-  const b = overrideBanner !== undefined ? overrideBanner : user.banner;
-  if (b && !b.startsWith('frame:')) return '';
-  const frameId = b?.startsWith('frame:') ? b.slice(6) : user.frame;
-  const frame = frameId ? db.get().listings[frameId]?.frame : undefined;
-  const motion = frameMotionClass(frame);
-  return motion ? `banner-animated ${motion}` : '';
-}
+import { bannerMotionClassFor, bannerStyleFor } from '../lib/profileLook';
 
 export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
   const { t, lang } = useI18n();

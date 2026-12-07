@@ -14,7 +14,8 @@ import { SPARKS_PACKS, startCheckout } from '../src/data/billing';
 import { BRAND_CONFIG } from '../src/brand.config';
 import { isStorageMediaUrl } from '../src/lib/storage';
 import type { User } from '../src/data/types';
-import { releaseAssetFor, type ReleaseAsset } from '../src/lib/downloads';
+import { fetchLatestRelease, releaseAssetFor, type ReleaseAsset } from '../src/lib/downloads';
+import { renderRichText } from '../src/lib/format';
 
 const isError = (key: string) => (error: unknown) => error instanceof AppError && error.key === key;
 
@@ -121,6 +122,32 @@ test('release lookup only selects the installer matching the detected platform',
   assert.equal(releaseAssetFor('unknown', assets), undefined);
 });
 
+test('external links reject credential URLs and releases only expose OrbitMc GitHub assets', async () => {
+  const validLink = renderRichText('https://example.com/path');
+  const anchor = validLink.find((node) => typeof node === 'object' && node !== null && 'props' in node);
+  assert.ok(anchor && typeof anchor === 'object' && 'props' in anchor);
+  assert.equal((anchor as { props: { href?: string } } | undefined)?.props.href, 'https://example.com/path');
+  assert.equal(renderRichText('https://user:pass@example.com')[0], 'https://user:pass@example.com');
+  assert.equal(renderRichText('https://')[0], 'https://');
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    assets: [
+      { name: 'OrbitMc-Windows-1.0.0.exe', browser_download_url: 'https://github.com/kemboDev1/OrbitMc/releases/download/v1.0.0/OrbitMc-Windows-1.0.0.exe' },
+      { name: 'evil.exe', browser_download_url: 'https://github.com.evil.example/kemboDev1/OrbitMc/releases/download/evil.exe' },
+      { name: 'insecure.exe', browser_download_url: 'http://github.com/kemboDev1/OrbitMc/releases/download/insecure.exe' },
+      null,
+    ],
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    const assets = await fetchLatestRelease();
+    assert.equal(assets?.length, 1);
+    assert.equal(assets?.[0].name, 'OrbitMc-Windows-1.0.0.exe');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('conversation controls stay per account and history can be restored', () => {
   const owner = 'controls_owner';
   const other = 'controls_other';
@@ -190,6 +217,10 @@ test('demo workspace, hub templates, polls, broadcast permissions, and admin act
   votePoll(generalRoom.id, pollMsg.id, 'b', member.id);
   assert.deepEqual(db.get().msgs[generalRoom.id][0].poll?.options[1].votes, [member.id]);
 
+  const videoMsg = await sendMessage({ channel: generalRoom.id, userId: demo.id, text: '', video: 'data:video/mp4;base64,AAAA', videoRound: true });
+  assert.equal(videoMsg.videoRound, true, 'round video messages keep their display mode');
+  assert.equal(videoMsg.video, 'data:video/mp4;base64,AAAA');
+
   adminGrantAura(demo.id, member.id, 'nova');
   assert.equal(hasAura(member.id), true);
   await adminAdjustSparks(demo.id, member.id, 1250);
@@ -225,7 +256,7 @@ test('commercial billing packs, white-label config, and Storage media URLs valid
   db.wipe();
   const demo = enterDemoWorkspace();
   assert.equal(BRAND_CONFIG.name, 'OrbitMc');
-  assert.ok(SPARKS_PACKS.length >= 3 && BRAND_CONFIG.payments.providers.includes('stripe'));
+  assert.ok(SPARKS_PACKS.length >= 3 && BRAND_CONFIG.payments.providers.includes('visa') && BRAND_CONFIG.payments.providers.includes('unionpay'));
 
   const validUrl = 'https://oettqfnoievxxkzsgquh.supabase.co/storage/v1/object/public/uploads/user1/voice/test.webm';
   assert.equal(isStorageMediaUrl(validUrl), true);
@@ -235,7 +266,7 @@ test('commercial billing packs, white-label config, and Storage media URLs valid
   assert.equal(audioMsg.audio, validUrl);
 
   const beforeSparks = db.get().users[demo.id].sparks;
-  const packRes = await startCheckout({ userId: demo.id, kind: 'sparks', packId: 'pack_250', provider: 'stripe' });
+  const packRes = await startCheckout({ userId: demo.id, kind: 'sparks', packId: 'pack_250', provider: 'visa' });
   assert.equal(packRes.mode, 'sandbox');
   assert.equal(db.get().users[demo.id].sparks, beforeSparks + 250);
 

@@ -41,7 +41,7 @@ function apply() {
   if (typeof document === 'undefined') return;
   const theme = resolveTheme(themeMode.get());
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b0c12' : '#f4f1ea');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b1222' : '#f5f7ff');
   document.documentElement.classList.toggle('calm', prefs.get().calm);
 }
 

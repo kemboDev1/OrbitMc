@@ -6,7 +6,7 @@ import { fetchPublicProfileDetails } from '../data/cloud';
 import { setCustomNickname, useChatControls } from '../data/chatControls';
 import { useI18n } from '../i18n';
 import { Avatar } from './Avatar';
-import { bannerMotionClassFor, bannerStyleFor } from './SettingsPage';
+import { bannerMotionClassFor, bannerStyleFor } from '../lib/profileLook';
 import { tell } from './Toast';
 import { VectorBadge, VerifiedBadge } from './VectorAssets';
 

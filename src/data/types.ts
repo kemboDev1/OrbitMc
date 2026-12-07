@@ -116,6 +116,8 @@ export interface Message {
   sticker?: string;
   image?: string;
   audio?: string;
+  video?: string;
+  videoRound?: boolean;
   poll?: PollData;
 }
 

@@ -61,6 +61,16 @@ export function YouTubeEmbedCard({ videoId }: { videoId: string }) {
 
 const TOKEN_RE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\|\|[^|\n]+\|\||https?:\/\/[^\s<]+|@[a-z0-9_]{2,20})/gi;
 
+function safeMessageUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export function renderRichText(text: string): ReactNode[] {
   const blocks = text.split(/(```[\s\S]*?```)/g);
   const out: ReactNode[] = [];
@@ -83,11 +93,12 @@ export function renderRichText(text: string): ReactNode[] {
       } else if (part.startsWith('||') && part.endsWith('||') && part.length > 4) {
         out.push(<SpoilerSpan key={key} text={part.slice(2, -2)} />);
       } else if (/^https?:\/\//i.test(part)) {
-        out.push(
-          <a key={key} className="msg-link" href={part} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+        const url = safeMessageUrl(part);
+        out.push(url ? (
+          <a key={key} className="msg-link" href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
             {part}
-          </a>,
-        );
+          </a>
+        ) : part);
       } else if (part.startsWith('@')) {
         out.push(<span key={key} className="msg-mention">{part}</span>);
       } else {

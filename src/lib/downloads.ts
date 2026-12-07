@@ -42,11 +42,17 @@ export async function fetchLatestRelease(): Promise<ReleaseAsset[] | null> {
 
   const release = await response.json() as GitHubRelease;
   if (!Array.isArray(release.assets)) throw new Error('release_assets_missing');
-  return release.assets.filter((asset) =>
-    typeof asset.name === 'string'
-    && typeof asset.browser_download_url === 'string'
-    && asset.browser_download_url.startsWith('https://github.com/kemboDev1/OrbitMc/releases/download/'),
-  );
+  return release.assets.filter((asset) => {
+    if (typeof asset !== 'object' || asset === null || typeof asset.name !== 'string' || typeof asset.browser_download_url !== 'string') return false;
+    try {
+      const url = new URL(asset.browser_download_url);
+      return url.protocol === 'https:'
+        && url.hostname === 'github.com'
+        && url.pathname.startsWith('/kemboDev1/OrbitMc/releases/download/');
+    } catch {
+      return false;
+    }
+  });
 }
 
 const ASSET_PATTERN: Record<Exclude<DesktopTarget, 'unknown'>, RegExp> = {

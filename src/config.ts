@@ -4,7 +4,22 @@ import { BRAND_CONFIG } from './brand.config';
 /** Rename the product in `src/brand.config.ts`. */
 export const BRAND = BRAND_CONFIG.name;
 
-export const STUDIO_URL = import.meta.env?.VITE_STUDIO_URL?.trim() || '';
+function safeStudioUrl(value?: string): string {
+  if (!value?.trim()) return '';
+  try {
+    const url = new URL(value.trim());
+    const secure = url.protocol === 'https:';
+    const localDevelopment = import.meta.env?.DEV && url.protocol === 'http:'
+      && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (!secure && !localDevelopment) return '';
+    if (url.username || url.password) return '';
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export const STUDIO_URL = safeStudioUrl(import.meta.env?.VITE_STUDIO_URL);
 
 export const LIMITS = {
   message: 2000,
@@ -20,6 +35,7 @@ export const LIMITS = {
   imageChars: 320_000,
   imageCharsAura: 640_000,
   audioChars: 900_000,
+  videoChars: 1_650_000,
   perChannel: 400,
   listings: 12,
   /** OWASP recommendation for PBKDF2-HMAC-SHA256. */

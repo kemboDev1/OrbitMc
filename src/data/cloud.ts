@@ -39,6 +39,9 @@ export interface DirectMessageRow {
   body: string;
   image: string | null;
   audio?: string | null;
+  video?: string | null;
+  video_round?: boolean | null;
+  poll?: Message['poll'] | null;
   sticker: string | null;
   reply_to: string | null;
   edited_at: string | null;
@@ -48,7 +51,7 @@ export interface DirectMessageRow {
 }
 
 interface HubMessageRow {
-  id: string; room_id: string; sender_id: string; body: string; image: string | null; audio?: string | null; sticker: string | null;
+  id: string; room_id: string; sender_id: string; body: string; image: string | null; audio?: string | null; video?: string | null; video_round?: boolean | null; poll?: Message['poll'] | null; sticker: string | null;
   reply_to: string | null; edited_at: string | null; pinned: boolean; reactions: Record<string, string[]>; created_at: string;
 }
 
@@ -235,6 +238,9 @@ function toMessage(row: DirectMessageRow): Message {
     remoteCreatedAt: row.created_at,
     image: row.image ?? undefined,
     audio: row.audio ?? undefined,
+    video: row.video ?? undefined,
+    videoRound: row.video_round || undefined,
+    poll: row.poll ?? undefined,
     sticker: row.sticker ?? undefined,
     reply: row.reply_to ?? undefined,
     edited: row.edited_at ? new Date(row.edited_at).getTime() : undefined,
@@ -279,7 +285,7 @@ function toHubMessage(row: HubMessageRow): Message {
   return {
     id: row.id, ch: row.room_id, by: row.sender_id, text: row.body,
     ts: new Date(row.created_at).getTime(), remoteCreatedAt: row.created_at,
-    image: row.image ?? undefined, audio: row.audio ?? undefined, sticker: row.sticker ?? undefined, reply: row.reply_to ?? undefined,
+    image: row.image ?? undefined, audio: row.audio ?? undefined, video: row.video ?? undefined, videoRound: row.video_round || undefined, poll: row.poll ?? undefined, sticker: row.sticker ?? undefined, reply: row.reply_to ?? undefined,
     edited: row.edited_at ? new Date(row.edited_at).getTime() : undefined,
     pinned: row.pinned || undefined, reactions: row.reactions ?? {},
   };
@@ -757,6 +763,9 @@ export async function insertRemoteMessage(input: {
   sticker?: string;
   image?: string;
   audio?: string;
+  video?: string;
+  videoRound?: boolean;
+  poll?: Message['poll'];
 }): Promise<Message> {
   const recipientId = remoteConversation(input.channel, input.userId);
   const client = requireSupabase();
@@ -769,6 +778,9 @@ export async function insertRemoteMessage(input: {
     reply_to: input.reply ?? null,
   };
   if (input.audio) rowPayload.audio = input.audio;
+  if (input.video) rowPayload.video = input.video;
+  if (input.videoRound) rowPayload.video_round = true;
+  if (input.poll) rowPayload.poll = input.poll;
   const { data, error } = await client.from('direct_messages').insert(rowPayload).select('*').single();
   if (error) throw new AppError(error.code === '42501' ? 'err.messageRestricted' : 'err.messageSendFailed');
   const message = toMessage(data as DirectMessageRow);
@@ -783,7 +795,7 @@ export async function insertRemoteMessage(input: {
   return message;
 }
 
-export async function insertRemoteHubMessage(input: { channel: string; userId: string; text: string; reply?: string; sticker?: string; image?: string; audio?: string }): Promise<Message> {
+export async function insertRemoteHubMessage(input: { channel: string; userId: string; text: string; reply?: string; sticker?: string; image?: string; audio?: string; video?: string; videoRound?: boolean; poll?: Message['poll'] }): Promise<Message> {
   const hub = Object.values(db.get().hubs).find((item) => item.remote && item.members[input.userId] && item.rooms.some((room) => room.id === input.channel));
   if (!hub) throw new AppError('err.notMember');
   const client = requireSupabase();
@@ -791,6 +803,8 @@ export async function insertRemoteHubMessage(input: { channel: string; userId: s
     target_room_id: input.channel, message_body: input.text, message_image: input.image ?? null,
     message_sticker: input.sticker ?? null, reply_id: input.reply ?? null,
     message_audio: input.audio ?? null,
+    message_video: input.video ?? null, message_video_round: input.videoRound ?? false,
+    message_poll: input.poll ?? null,
   });
   if (error || !data) throw mapHubError(error, error?.code === '42501' ? 'err.notMember' : 'err.messageSendFailed');
   const message = toHubMessage(data as HubMessageRow);
@@ -799,6 +813,27 @@ export async function insertRemoteHubMessage(input: { channel: string; userId: s
     if (!state.msgs[input.channel].some((item) => item.id === message.id)) state.msgs[input.channel].push(message);
   });
   return message;
+}
+
+export async function voteRemotePoll(channel: string, messageId: string, optionId: string): Promise<void> {
+  const client = requireSupabase();
+  const dm = channel.startsWith('dm:');
+  const { error } = await client.rpc(dm ? 'vote_direct_message_poll' : 'vote_hub_message_poll', dm
+    ? { message_id: messageId, option_id: optionId }
+    : { message_id: messageId, option_id: optionId, target_room_id: channel });
+  if (error) throw new AppError('err.messageUpdateFailed');
+  const row = db.get().msgs[channel]?.find((item) => item.id === messageId);
+  if (row?.poll) {
+    const refreshed = await (dm
+      ? client.from('direct_messages').select('poll').eq('id', messageId).single()
+      : client.from('hub_messages').select('poll').eq('id', messageId).single());
+    if (!refreshed.error && refreshed.data?.poll) {
+      db.transaction((state) => {
+        const message = state.msgs[channel]?.find((item) => item.id === messageId);
+        if (message) message.poll = refreshed.data.poll as Message['poll'];
+      });
+    }
+  }
 }
 
 async function mutateRemoteHubMessage(

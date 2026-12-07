@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BellOff, ExternalLink } from 'lucide-react';
 import type { Hub, User } from './data/types';
 import { db } from './data/db';
@@ -19,23 +19,25 @@ import type { IconName } from './components/Icons';
 import { Icon } from './components/Icons';
 import { Avatar } from './components/Avatar';
 import { BrandMark } from './components/BrandMark';
+import { RouteChunkBoundary } from './components/RouteChunkBoundary';
 import { AuthScreen } from './components/AuthScreen';
 import { LandingPage } from './components/LandingPage';
 import { ChatScreen } from './components/ChatScreen';
-import { HubPage, CreateHubModal, PeoplePage } from './components/HubPages';
-import { BazaarPage } from './components/BazaarPage';
-import { AuraPage } from './components/AuraPage';
-import { SettingsPage } from './components/SettingsPage';
-import { AdminPage } from './components/AdminPage';
+import { HubPage, PeoplePage, CreateHubModal } from './components/HubPages';
 import { SearchModal } from './components/SearchModal';
 import { Modal } from './components/Modal';
 import { ProfileExplorerContent } from './components/ProfileExplorer';
-import { StudioView } from './components/StudioView';
 import { ToastHost, tell } from './components/Toast';
 import { isDesktop } from './lib/electron';
 import { useChatControls } from './data/chatControls';
 import { HubSymbol } from './components/VectorAssets';
 import { STUDIO_URL } from './config';
+
+const BazaarPage = lazy(() => import('./components/BazaarPage').then((module) => ({ default: module.BazaarPage })));
+const AuraPage = lazy(() => import('./components/AuraPage').then((module) => ({ default: module.AuraPage })));
+const SettingsPage = lazy(() => import('./components/SettingsPage').then((module) => ({ default: module.SettingsPage })));
+const AdminPage = lazy(() => import('./components/AdminPage').then((module) => ({ default: module.AdminPage })));
+const StudioView = lazy(() => import('./components/StudioView').then((module) => ({ default: module.StudioView })));
 
 export type View = 'chats' | 'hubs' | 'bazaar' | 'aura' | 'people' | 'settings' | 'admin' | 'studio';
 type ChatFolder = 'all' | 'direct' | 'hubs' | 'unread';
@@ -350,14 +352,18 @@ export default function App() {
 
     <main className="main-area">
       <div className="view-stage" key={view}>
-        {view === 'chats' && <ChatScreen db={data} user={user} channel={channel} setChannel={setChannel} onStartChat={() => setNewChatOpen(true)} onOpenList={() => setMobileListOpen(true)} />}
-        {view === 'hubs' && <HubPage db={data} user={user} onOpen={openHub} onCreate={newHub} />}
-        {view === 'people' && <PeoplePage db={data} user={user} onChat={(id) => pickUser(data.users[id])} />}
-        {view === 'bazaar' && <BazaarPage db={data} user={user} />}
-        {view === 'aura' && <AuraPage user={user} />}
-        {view === 'settings' && <SettingsPage user={user} onSignedOut={markSignedOut} />}
-        {view === 'admin' && <AdminPage db={data} user={user} onOpenHub={openHub} />}
-        {view === 'studio' && <StudioView user={user} db={data} onBackToShop={() => toView('bazaar')} />}
+        <RouteChunkBoundary key={view} message={t('err.generic')} actionLabel={t('reloadApp')}>
+          <Suspense fallback={<div className="app-route-loading" role="status">{t('loading')}</div>}>
+            {view === 'chats' && <ChatScreen db={data} user={user} channel={channel} setChannel={setChannel} onStartChat={() => setNewChatOpen(true)} onOpenList={() => setMobileListOpen(true)} />}
+            {view === 'hubs' && <HubPage db={data} user={user} onOpen={openHub} onCreate={newHub} />}
+            {view === 'people' && <PeoplePage db={data} user={user} onChat={(id) => pickUser(data.users[id])} />}
+            {view === 'bazaar' && <BazaarPage db={data} user={user} />}
+            {view === 'aura' && <AuraPage user={user} />}
+            {view === 'settings' && <SettingsPage user={user} onSignedOut={markSignedOut} />}
+            {view === 'admin' && <AdminPage db={data} user={user} onOpenHub={openHub} />}
+            {view === 'studio' && <StudioView user={user} db={data} onBackToShop={() => toView('bazaar')} />}
+          </Suspense>
+        </RouteChunkBoundary>
       </div>
       <nav className="mobile-nav" aria-label={t('brand')}>
         {navItems.slice(0, 5).map((item) => (
