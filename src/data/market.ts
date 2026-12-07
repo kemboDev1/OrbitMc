@@ -2,8 +2,8 @@ import { AURA, FREE, LIMITS } from '../config';
 import { uid } from '../lib/util';
 import { db } from './db';
 import { AppError } from './errors';
-import type { AuraTier, Listing, ListingKind, ThemeData, FrameData, User } from './types';
-import { claimRemoteDaily, createRemoteListing, purchaseRemoteListing, removeRemoteListing, updateRemoteProfile } from './cloud';
+import type { AuraTier, BadgeData, Listing, ListingKind, ThemeData, FrameData, User } from './types';
+import { claimRemoteDaily, createRemoteListing, purchaseRemoteListing, removeRemoteListing, updateRemoteBadgeListing, updateRemoteProfile } from './cloud';
 import { saveCosmetics } from './cosmetics';
 
 export function getAura(user: User) {
@@ -66,6 +66,7 @@ export function equipListing(userId: string, listingId: string): void {
     if (!item) throw new AppError('err.notMember');
     if (item.kind === 'theme') user.theme = user.theme === listingId ? null : listingId;
     if (item.kind === 'stickers') user.stickerPack = user.stickerPack === listingId ? null : listingId;
+    if (item.kind === 'badge') user.badge = user.badge === listingId ? null : listingId;
     if (item.kind === 'frame') {
       if (item.auraOnly && !getAura(user)) throw new AppError('auraLimit');
       const nextFrame = user.frame === listingId ? null : listingId;
@@ -87,12 +88,14 @@ export function equipListing(userId: string, listingId: string): void {
       frame: user.frame,
       banner: user.banner,
       stickerPack: user.stickerPack ?? null,
+      badge: user.badge ?? null,
     });
     if (user.serverBacked) {
       void updateRemoteProfile(userId, {
         equippedTheme: user.theme,
         equippedFrame: user.frame,
         equippedStickers: user.stickerPack ?? null,
+        equippedBadge: user.badge ?? null,
         banner: user.banner ?? null,
       }).catch(() => undefined);
     }
@@ -142,7 +145,7 @@ export function giftListing(fromId: string, toId: string, listingId: string): vo
 
 export function createListing(input: {
   userId: string; kind: ListingKind; name: string; about: string; price: number;
-  stickers?: string[]; theme?: ThemeData; frame?: FrameData; auraOnly?: boolean;
+  stickers?: string[]; theme?: ThemeData; frame?: FrameData; badge?: BadgeData; auraOnly?: boolean;
 }): Listing | Promise<Listing> {
   const name = input.name.trim().slice(0, LIMITS.hubName);
   const about = input.about.trim().slice(0, LIMITS.hubAbout);
@@ -159,6 +162,7 @@ export function createListing(input: {
     if (!input.frame?.colors.every((x) => /^#[\da-f]{6}$/i.test(x))) throw new AppError('err.badText');
     if (input.frame.spin && !getAura(person)) throw new AppError('auraLimit');
   }
+  if (input.kind === 'badge' && (!input.badge || !/^[\p{L}\p{N} _.-]{2,16}$/u.test(input.badge.label.trim()) || !/^#[\da-f]{6}$/i.test(input.badge.background) || !/^#[\da-f]{6}$/i.test(input.badge.foreground) || !/^#[\da-f]{6}$/i.test(input.badge.border))) throw new AppError('err.badText');
   if (person.serverBacked) {
     return createRemoteListing({
       userId: input.userId, kind: input.kind, name, about, price: input.price,
@@ -166,13 +170,15 @@ export function createListing(input: {
         ? { ...input.theme! }
         : input.kind === 'frame'
           ? { ...input.frame!, auraOnly: input.auraOnly === true }
-          : { stickers: input.stickers!, auraOnly: input.auraOnly === true },
+          : input.kind === 'badge'
+            ? { ...input.badge! }
+            : { stickers: input.stickers!, auraOnly: input.auraOnly === true },
     });
   }
   const listing: Listing = {
     id: `l_${uid(16)}`, kind: input.kind, name, about, price: input.price,
     sellerId: input.userId, sales: 0, createdAt: Date.now(), auraOnly: input.auraOnly,
-    stickers: input.stickers, theme: input.theme, frame: input.frame,
+    stickers: input.stickers, theme: input.theme, frame: input.frame, badge: input.badge,
   };
   db.transaction((d) => {
     d.listings[listing.id] = listing;
@@ -182,6 +188,26 @@ export function createListing(input: {
     }
   });
   return listing;
+}
+
+export function updateBadgeListing(userId: string, listingId: string, input: { name: string; about: string; price: number; badge: BadgeData }): void | Promise<void> {
+  const name = input.name.trim().slice(0, LIMITS.hubName);
+  const about = input.about.trim().slice(0, LIMITS.hubAbout);
+  const listing = db.get().listings[listingId];
+  if (!listing || listing.kind !== 'badge' || listing.sellerId !== userId) throw new AppError('err.notMember');
+  if (!name) throw new AppError('err.listingName');
+  if (about.length < 3) throw new AppError('err.listingAbout');
+  if (!Number.isInteger(input.price) || input.price < 10 || input.price > 9999) throw new AppError('err.listingPrice');
+  if (!/^[\p{L}\p{N} _.-]{2,16}$/u.test(input.badge.label.trim()) || !/^#[\da-f]{6}$/i.test(input.badge.background) || !/^#[\da-f]{6}$/i.test(input.badge.foreground) || !/^#[\da-f]{6}$/i.test(input.badge.border)) throw new AppError('err.badText');
+  if (listing.remote) return updateRemoteBadgeListing(userId, listingId, { name, about, price: input.price, badge: input.badge });
+  db.transaction((d) => {
+    const current = d.listings[listingId];
+    if (!current || current.sellerId !== userId || current.kind !== 'badge') throw new AppError('err.notMember');
+    current.name = name;
+    current.about = about;
+    current.price = input.price;
+    current.badge = input.badge;
+  });
 }
 
 export function removeListing(userId: string, listingId: string): void | Promise<void> {

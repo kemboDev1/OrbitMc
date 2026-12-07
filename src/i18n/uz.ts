@@ -273,6 +273,7 @@ const uz: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   storageFallbackHelp: 'Brauzerning saqlash imkoniyati cheklangan. Boshqa brauzerda ochib ko‘ring.',
   hubGroupCode: 'Guruh kodi (ixtiyoriy)', hubGroupCodeExample: 'Masalan, GW126',
   adminGift: 'Sovg‘a tanlash', adminGiftChoose: 'Do‘kon buyumi', adminGiftHint: 'Buyum uning to‘plamiga bepul qo‘shiladi.', adminGiftSend: 'Sovg‘ani yuborish',
+  badge: 'Nishonlar', creatorBadge: 'Profil nishoni', badgeLabel: 'Nishon nomi', badgeLabelExample: 'Mentor yoki Support', badgeLabelHelp: 'Nishon nomi kamida 2 ta harfdan iborat bo‘lsin.', badgeColors: 'Nishon ranglari', badgeBackground: 'Fon', badgeText: 'Yozuv', badgeOutline: 'Chegara', editBadge: 'Nishonni sozlash', badgeUpdated: 'Nishon yangilandi.', badgeCustomizeHint: 'O‘zgarishlar nishonga ega bo‘lganlarga ham ko‘rinadi.',
   reloadApp: 'Ilovani qayta yuklash',
 };
 

@@ -1,5 +1,5 @@
 import { db } from './db';
-import type { FrameData, Hub, Message, Presence, Role, Room, ThemeData, User } from './types';
+import type { BadgeData, FrameData, Hub, Message, Presence, Role, Room, ThemeData, User } from './types';
 import { requireSupabase } from '../lib/supabase';
 import { AppError } from './errors';
 import { replaceRemoteBlocks, setRemoteBlocked } from './chatControls';
@@ -26,6 +26,7 @@ interface ProfileRow {
   equipped_frame?: string | null;
   equipped_theme?: string | null;
   equipped_stickers?: string | null;
+  equipped_badge?: string | null;
   role?: 'member' | 'mod' | 'admin' | null;
   presence: Presence;
   status_text: string;
@@ -102,6 +103,7 @@ function mapMarketListing(row: MarketRow, previous?: Listing): Listing {
     stickers: row.kind === 'stickers' && Array.isArray(design.stickers) ? design.stickers as string[] : previous?.stickers,
     theme: row.kind === 'theme' ? design as unknown as ThemeData : row.kind === 'bundle' && design.theme ? design.theme as unknown as ThemeData : undefined,
     frame: row.kind === 'frame' ? design as unknown as FrameData : row.kind === 'bundle' && design.frame ? design.frame as unknown as FrameData : undefined,
+    badge: row.kind === 'badge' ? design as unknown as BadgeData : undefined,
     remote: true,
   };
 }
@@ -150,6 +152,15 @@ export async function createRemoteListing(input: { userId: string; kind: Listing
   const listing = db.get().listings[data];
   if (!listing) throw new AppError('err.backendUnavailable');
   return listing;
+}
+
+export async function updateRemoteBadgeListing(userId: string, listingId: string, input: { name: string; about: string; price: number; badge: BadgeData }): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('update_market_badge', {
+    item_id: listingId, item_name: input.name, item_about: input.about, item_price: input.price, item_design: input.badge,
+  });
+  if (error) throw mapMarketError(error);
+  await syncRemoteMarket(userId);
 }
 
 export async function purchaseRemoteListing(userId: string, listingId: string, giftTo?: string): Promise<void> {
@@ -221,6 +232,7 @@ function toUser(row: ProfileRow, previous?: User): User {
     frame: row.equipped_frame ?? saved?.frame ?? previous?.frame ?? null,
     theme: row.equipped_theme ?? saved?.theme ?? previous?.theme ?? null,
     stickerPack: row.equipped_stickers ?? saved?.stickerPack ?? previous?.stickerPack ?? null,
+    badge: row.equipped_badge ?? saved?.badge ?? previous?.badge ?? null,
     accent: saved?.accent ?? previous?.accent ?? null,
     ring: previous?.ring ?? false,
     lastDaily: previous?.lastDaily ?? 0,
@@ -650,7 +662,7 @@ export function subscribeRemoteWorkspace(userId: string, onError: (error: Error)
   return () => { void client.removeChannel(channel); };
 }
 
-export async function updateRemoteProfile(userId: string, values: { name?: string; bio?: string; avatar?: string | null; banner?: string | null; profileStroke?: string | null; profileTags?: string[]; profileTemplate?: 'clean' | 'halo' | 'frame'; hideGiftSenders?: boolean; chatFont?: 'sans' | 'display' | 'mono' | 'serif'; messageEffect?: 'none' | 'glow' | 'aurora' | 'ember'; equippedFrame?: string | null; equippedTheme?: string | null; equippedStickers?: string | null; presence?: Presence; statusText?: string }) {
+export async function updateRemoteProfile(userId: string, values: { name?: string; bio?: string; avatar?: string | null; banner?: string | null; profileStroke?: string | null; profileTags?: string[]; profileTemplate?: 'clean' | 'halo' | 'frame'; hideGiftSenders?: boolean; chatFont?: 'sans' | 'display' | 'mono' | 'serif'; messageEffect?: 'none' | 'glow' | 'aurora' | 'ember'; equippedFrame?: string | null; equippedTheme?: string | null; equippedStickers?: string | null; equippedBadge?: string | null; presence?: Presence; statusText?: string }) {
   const client = requireSupabase();
   const update: Record<string, unknown> = {};
   if (values.name !== undefined) update.display_name = values.name;
@@ -666,6 +678,7 @@ export async function updateRemoteProfile(userId: string, values: { name?: strin
   if (values.equippedFrame !== undefined) update.equipped_frame = values.equippedFrame;
   if (values.equippedTheme !== undefined) update.equipped_theme = values.equippedTheme;
   if (values.equippedStickers !== undefined) update.equipped_stickers = values.equippedStickers;
+  if (values.equippedBadge !== undefined) update.equipped_badge = values.equippedBadge;
   if (values.presence !== undefined) update.presence = values.presence;
   if (values.statusText !== undefined) update.status_text = values.statusText;
   const { data, error } = await client.from('profiles').update(update).eq('id', userId).select('*').single();

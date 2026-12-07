@@ -5,6 +5,7 @@ export interface UserCosmetics {
   theme: ID | null;
   frame: ID | null;
   stickerPack: ID | null;
+  badge?: ID | null;
   accent: string | null;
   aura: AuraSub | null;
   isAdmin?: boolean;

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ExternalLink, Heart, Lock, Sparkles } from 'lucide-react';
 import type { DB, Listing, ListingKind, User } from '../data/types';
-import { buyListing, claimDaily, createListing, equipListing, getAura, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
+import { buyListing, claimDaily, createListing, equipListing, getAura, giftListing, hasAura, removeListing, toggleFavoriteListing, updateBadgeListing } from '../data/market';
 import { useI18n } from '../i18n';
 import { AppError } from '../data/errors';
 import { AURA, LIMITS, STUDIO_URL } from '../config';
@@ -39,6 +39,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'featured' | 'latest' | 'popular' | 'low' | 'high'>('featured');
   const [creatorOpen, setCreatorOpen] = useState(false);
+  const [editingBadge, setEditingBadge] = useState<Listing | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
   const [giftItem, setGiftItem] = useState<Listing | null>(null);
 
@@ -129,7 +130,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     </div>
 
     <div className="market-tools">
-      <div className="market-tabs">{(['all', 'favorites', 'bundle', 'theme', 'frame', 'stickers', 'owned', 'made'] as Kind[]).map((k) => <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>{k === 'all' ? t('allItems') : k === 'favorites' ? `${t('favorites')} (${favorites.length})` : k === 'owned' ? t('bag') : k === 'made' ? t('yourShop') : k === 'bundle' ? t('bundles') : t(k === 'theme' ? 'themes' : k === 'frame' ? 'frames' : 'stickers')}</button>)}</div>
+      <div className="market-tabs">{(['all', 'favorites', 'bundle', 'theme', 'frame', 'stickers', 'badge', 'owned', 'made'] as Kind[]).map((k) => <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>{k === 'all' ? t('allItems') : k === 'favorites' ? `${t('favorites')} (${favorites.length})` : k === 'owned' ? t('bag') : k === 'made' ? t('yourShop') : k === 'bundle' ? t('bundles') : t(k === 'theme' ? 'themes' : k === 'frame' ? 'frames' : k === 'stickers' ? 'stickers' : 'badge')}</button>)}</div>
       <div className="market-filters">
         <label className="market-search"><Icon name="search" size={16} /><input placeholder={t('searchMarket')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
         <select className="sort-select" aria-label={t('filters')} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="featured">{t('featured')}</option><option value="latest">{t('latest')}</option><option value="popular">{t('popular')}</option><option value="low">{t('priceLow')}</option><option value="high">{t('priceHigh')}</option></select>
@@ -143,9 +144,9 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
       const listingName = lang === 'uz' ? l.nameUz ?? l.name : lang === 'ru' ? l.nameRu ?? l.name : l.name;
       const listingAbout = lang === 'uz' ? l.aboutUz ?? l.about : lang === 'ru' ? l.aboutRu ?? l.about : l.about;
       const isOwned = user.inventory.includes(l.id) || l.sellerId === user.id;
-      const isInUse = user.theme === l.id || user.frame === l.id || user.stickerPack === l.id;
+      const isInUse = user.theme === l.id || user.frame === l.id || user.stickerPack === l.id || user.badge === l.id;
       return <article className="product-card" key={l.id} style={{ '--product-order': index } as React.CSSProperties}>
-        <button className={`product-art art-${l.kind} art-${l.id.replace(/[^a-z0-9]/gi, '-')}`} style={{ '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? (l.kind === 'stickers' ? '#252236' : '#f1ded6') } as React.CSSProperties} onClick={() => isOwned ? useItem(l) : buy(l)} aria-label={`${listingName}, ${l.price} ${t('sparks')}`}>
+        <button className={`product-art art-${l.kind} art-${l.id.replace(/[^a-z0-9]/gi, '-')}`} style={{ '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? (l.kind === 'stickers' ? '#252236' : '#f1ded6') } as React.CSSProperties} onClick={() => isOwned ? useItem(l) : buy(l)} aria-label={`${listingName}, ${l.price} ${t('sparks')}`}>
           {l.kind === 'stickers' ? (
             <div className="sticker-preview vector-pack-preview">
               {l.stickers?.slice(0, 6).map((x, i) => <span className={`sticker-pos sticker-pos-${i + 1}`} key={`${x}${i}`}><VectorBadge id={x} size="md" /></span>)}
@@ -155,6 +156,8 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
               {l.theme && <div className="theme-preview bundle-theme" style={{ '--preview-bg': l.theme.bg, '--preview-panel': l.theme.panel, '--preview-raised': l.theme.raised, '--preview-line': l.theme.line, '--preview-accent': l.theme.accent } as React.CSSProperties}><span className="preview-window"><i /><i /><i /><b /><em /><em /><strong /></span></div>}
               {l.frame && <div className="frame-preview-clean bundle-frame"><span className={`frame-halo-ring ${frameMotionClass(l.frame)}`} style={{ '--frame-a': l.frame.colors[0], '--frame-b': l.frame.colors[1] ?? l.frame.colors[0], '--frame-grad': buildGradientCss(l.frame), '--frame-speed': frameSpeedDuration(l.frame.speed) } as React.CSSProperties} /><span className="frame-face-clean">{user.name.slice(0, 1).toUpperCase()}</span></div>}
             </div>
+          ) : l.kind === 'badge' ? (
+            <span className="shop-badge-preview" style={{ '--badge-bg': l.badge?.background, '--badge-fg': l.badge?.foreground, '--badge-border': l.badge?.border } as React.CSSProperties}><span className="shop-badge-star">✦</span>{l.badge?.label ?? listingName}</span>
           ) : l.kind === 'theme' ? (
             <div className="theme-preview" style={{ '--preview-bg': l.theme?.bg, '--preview-panel': l.theme?.panel, '--preview-raised': l.theme?.raised, '--preview-line': l.theme?.line, '--preview-accent': l.theme?.accent } as React.CSSProperties}><span className="preview-window"><i /><i /><i /><b /><em /><em /><strong /></span><span className="theme-name-preview">{listingName}</span></div>
           ) : (
@@ -175,6 +178,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
             {isOwned ? <button className={`btn ${isInUse ? 'btn-secondary' : 'btn-outline'} btn-small`} onClick={() => useItem(l)}>{isInUse ? t('equipped') : t('equip')}</button> : <button className="btn btn-primary btn-small" onClick={() => buy(l)}><Icon name="spark" size={14} />{l.price} {t('sparks')}</button>}
             <button type="button" className={`icon-btn fav-action ${favIds.includes(l.id) ? 'is-fav' : ''}`} title={t('favorites')} aria-label={t('favorites')} onClick={() => toggleFavoriteListing(user.id, l.id)}><Heart size={15} fill={favIds.includes(l.id) ? 'currentColor' : 'none'} /></button>
             <button type="button" className="icon-btn gift-action" title={t('sendGift')} aria-label={t('sendGift')} onClick={() => setGiftItem(l)}><Icon name="gift" size={15} /></button>
+            {l.sellerId === user.id && l.kind === 'badge' && <button className="icon-btn" title={t('editBadge')} aria-label={t('editBadge')} onClick={() => setEditingBadge(l)}><Icon name="palette" size={14} /></button>}
             {l.sellerId === user.id && <button className="icon-btn danger-ghost" title={t('removeListing')} aria-label={t('removeListing')} onClick={() => remove(l)}><Icon name="trash" size={14} /></button>}
           </div>
         </div>
@@ -183,13 +187,13 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
 
     <div className="market-maker-callout"><div><span className="eyebrow">{t('makerTitle')}</span><h2>{t('creatorTitle')}</h2><p>{t('marketSub')}</p></div><button className="btn btn-primary" onClick={() => setCreatorOpen(true)}><Icon name="plus" size={16} />{t('makeListing')}</button></div>
 
-    <CreatorModal open={creatorOpen} onClose={() => setCreatorOpen(false)} user={user} />
+    <CreatorModal open={creatorOpen || !!editingBadge} onClose={() => { setCreatorOpen(false); setEditingBadge(null); }} user={user} editListing={editingBadge ?? undefined} onUpdateBadge={updateBadgeListing} />
     <BagModal open={bagOpen} onClose={() => setBagOpen(false)} items={owned} user={user} onUse={useItem} />
     <GiftModal open={!!giftItem} onClose={() => setGiftItem(null)} listing={giftItem} balance={user.sparks} shared={!!user.serverBacked} people={Object.values(db.users).filter((person) => person.id !== user.id && person.id !== 'orbit-studio' && !person.bot && !chatControls.blocked.includes(person.id))} onGift={gift} />
   </div>;
 }
 
-function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => void; user: User }) {
+function CreatorModal({ open, onClose, user, editListing, onUpdateBadge }: { open: boolean; onClose: () => void; user: User; editListing?: Listing; onUpdateBadge: typeof updateBadgeListing }) {
   const { t } = useI18n();
   const [kind, setKind] = useState<ListingKind>('theme');
   const [name, setName] = useState('');
@@ -210,8 +214,18 @@ function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => v
   const [motionSpeed, setMotionSpeed] = useState<'slow' | 'normal' | 'fast'>('normal');
   const [auraExclusive, setAuraExclusive] = useState(false);
   const [stickers, setStickers] = useState<string[]>(VECTOR_BADGES.slice(0, 6).map((b) => b.id));
-  const [error, setError] = useState('');
+  const [badgeLabel, setBadgeLabel] = useState('Mentor');
+  const [badgeBackground, setBadgeBackground] = useState('#f25632');
+  const [badgeForeground, setBadgeForeground] = useState('#ffffff');
+  const [badgeBorder, setBadgeBorder] = useState('#ffb18f');
+      const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open || !editListing?.badge) return;
+    setKind('badge'); setName(editListing.name); setAbout(editListing.about); setPrice(String(editListing.price));
+    setBadgeLabel(editListing.badge.label); setBadgeBackground(editListing.badge.background); setBadgeForeground(editListing.badge.foreground); setBadgeBorder(editListing.badge.border);
+  }, [open, editListing]);
 
   const frameColors = useThirdColor ? [accent, secondColor, thirdColor] : [accent, secondColor];
   const spinFrame = frameMotion !== 'none';
@@ -248,6 +262,11 @@ function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => v
     try {
       const theme = kind === 'theme' ? { dark: darkTheme, bg: bgColor, panel: panelColor, raised: raisedColor, line: lineColor, accent } : undefined;
       const frame = kind === 'frame' ? draftFrame : undefined;
+      const badge = kind === 'badge' ? { label: badgeLabel.trim(), background: badgeBackground, foreground: badgeForeground, border: badgeBorder } : undefined;
+      if (editListing && kind === 'badge' && badge) {
+        await onUpdateBadge(user.id, editListing.id, { name, about, price: Number(price), badge });
+        tell(t('badgeUpdated'), 'good'); onClose(); return;
+      }
       await createListing({
         userId: user.id,
         kind,
@@ -257,6 +276,7 @@ function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => v
         theme,
         frame,
         stickers: kind === 'stickers' ? stickers : undefined,
+        badge,
         auraOnly: kind === 'frame' ? (spinFrame || auraExclusive) : auraExclusive,
       });
       tell(t('listingCreated'), 'good');
@@ -275,13 +295,13 @@ function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => v
     '--preview-accent': accent,
   } as React.CSSProperties;
 
-  return <Modal open={open} onClose={onClose} title={t('makeListing')} subtitle={t('creatorTitle')} size="md"><form className="stack-form creator-form" onSubmit={submit}>
+  return <Modal open={open} onClose={onClose} title={editListing ? t('editBadge') : t('makeListing')} subtitle={editListing ? t('badgeCustomizeHint') : t('creatorTitle')} size="md"><form className="stack-form creator-form" onSubmit={submit}>
     <div className="field-label">{t('listingKind')}
       <div className="creator-kinds">
-        {(['theme', 'frame', 'stickers'] as ListingKind[]).map((k) => (
+        {(['theme', 'frame', 'stickers', 'badge'] as ListingKind[]).map((k) => (
           <button type="button" aria-pressed={kind === k} className={`creator-kind ${kind === k ? 'active' : ''}`} onClick={() => setKind(k)} key={k}>
-            <Icon name={k === 'theme' ? 'palette' : k === 'frame' ? 'spark' : 'grid'} size={18} />
-            <small>{t(k === 'theme' ? 'creatorTheme' : k === 'frame' ? 'creatorFrame' : 'creatorSticker')}</small>
+            <Icon name={k === 'theme' ? 'palette' : k === 'frame' ? 'spark' : k === 'badge' ? 'shield' : 'grid'} size={18} />
+            <small>{t(k === 'theme' ? 'creatorTheme' : k === 'frame' ? 'creatorFrame' : k === 'badge' ? 'creatorBadge' : 'creatorSticker')}</small>
           </button>
         ))}
       </div>
@@ -313,7 +333,16 @@ function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => v
       </div>
     </>}
 
-    {kind !== 'stickers' && <div className="field-label">{t('chooseColor')}
+    {kind === 'badge' && <>
+      <label className="field-label">{t('badgeLabel')}<input className="field-input" value={badgeLabel} onChange={(e) => setBadgeLabel(e.target.value)} maxLength={16} placeholder={t('badgeLabelExample')} /></label>
+      <div className="field-label">{t('badgeColors')}<div className="custom-color-grid">
+        <label className="color-pick-tile"><input type="color" value={badgeBackground} onChange={(e) => setBadgeBackground(e.target.value)} /><span>{t('badgeBackground')}</span></label>
+        <label className="color-pick-tile"><input type="color" value={badgeForeground} onChange={(e) => setBadgeForeground(e.target.value)} /><span>{t('badgeText')}</span></label>
+        <label className="color-pick-tile"><input type="color" value={badgeBorder} onChange={(e) => setBadgeBorder(e.target.value)} /><span>{t('badgeOutline')}</span></label>
+      </div></div>
+    </>}
+
+    {kind !== 'stickers' && kind !== 'badge' && <div className="field-label">{t('chooseColor')}
       <div className="color-swatches">{hues.map((h) => <button type="button" key={h} title={h} aria-label={`${t('chooseColor')} ${h}`} aria-pressed={accent === h} className={accent === h ? 'selected' : ''} style={{ '--swatch': h } as React.CSSProperties} onClick={() => setAccent(h)} />)}</div>
     </div>}
 
@@ -404,6 +433,8 @@ function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => v
             <div className={`creator-mini-banner banner-animated ${frameMotionClass(draftFrame)}`} style={{ backgroundImage: buildBannerFlowCss(draftFrame), backgroundSize: frameMotion !== 'none' ? '200% 100%' : undefined, '--frame-speed': frameSpeedDuration(motionSpeed) } as React.CSSProperties} />
             <div className="frame-preview-clean"><span className={`frame-halo-ring ${frameMotionClass(draftFrame)}`} style={{ '--frame-a': accent, '--frame-b': secondColor, '--frame-grad': buildGradientCss(draftFrame), '--frame-speed': frameSpeedDuration(motionSpeed) } as React.CSSProperties} /><span className="frame-face-clean" style={{ backgroundImage: user.avatar ? `url(${user.avatar})` : undefined }}>{user.avatar ? '' : user.name.slice(0, 1).toUpperCase()}</span></div>
           </div>
+        ) : kind === 'badge' ? (
+          <span className="shop-badge-preview shop-badge-preview-large" style={{ '--badge-bg': badgeBackground, '--badge-fg': badgeForeground, '--badge-border': badgeBorder } as React.CSSProperties}><span className="shop-badge-star">✦</span>{badgeLabel.trim() || t('badgeLabelExample')}</span>
         ) : (
           <div className="sticker-preview vector-pack-preview">{stickers.slice(0, 6).map((x, i) => <span className={`sticker-pos sticker-pos-${i + 1}`} key={`${x}${i}`}><VectorBadge id={x} size="md" /></span>)}</div>
         )}
@@ -414,15 +445,16 @@ function CreatorModal({ open, onClose, user }: { open: boolean; onClose: () => v
     <label className="field-label">{t('listingAbout')}<textarea className="field-input field-textarea" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={LIMITS.hubAbout} placeholder={t('listingAbout')} /></label>
     <label className="field-label">{t('listingPrice')}<span className="input-prefix-wrap"><span className="input-prefix">✳</span><input className="field-input prefix-field" type="number" min="10" max="9999" step="1" value={price} onChange={(e) => setPrice(e.target.value)} /></span></label>
     <label className="creator-motion"><input type="checkbox" checked={auraExclusive} onChange={(e) => setAuraExclusive(e.target.checked)} />{t('auraExclusiveToggle')}</label>
+    {kind === 'badge' && badgeLabel.trim().length < 2 && <div className="inline-note"><Icon name="info" size={15} />{t('badgeLabelHelp')}</div>}
     {kind === 'frame' && spinFrame && !hasAura(user.id) && <div className="inline-note"><Icon name="spark" size={15} />{t('AuraRequirement')}</div>}
     {error && <div className="inline-error" role="alert"><Icon name="info" size={15} />{error}</div>}
-    <div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{t('cancel')}</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('loading') : <><Icon name="arrowUpRight" size={15} />{t('listingSubmit')}</>}</button></div>
+    <div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{t('cancel')}</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('loading') : <><Icon name="arrowUpRight" size={15} />{editListing ? t('saveChanges') : t('listingSubmit')}</>}</button></div>
   </form></Modal>;
 }
 
 function BagModal({ open, onClose, items, user, onUse }: { open: boolean; onClose: () => void; items: Listing[]; user: User; onUse: (l: Listing) => void }) {
   const { t } = useI18n();
-  return <Modal open={open} onClose={onClose} title={t('bag')} subtitle={`${items.length} · ${t('yourSparks')}: ${user.sparks}`} size="md">{items.length ? <div className="bag-list">{items.map((l) => { const equipped = user.frame === l.id || user.theme === l.id || user.stickerPack === l.id; return <div className="bag-row" key={l.id}><span className={`bag-thumb thumb-${l.kind}`} style={{ '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? '#ffb987' } as React.CSSProperties}>{l.kind === 'stickers' && l.stickers?.[0] ? <VectorBadge id={l.stickers[0]} size="sm" /> : <Icon name={l.kind === 'theme' ? 'palette' : 'spark'} size={15} />}</span><div className="bag-copy"><b>{l.name}</b><small>{t(l.kind)}</small></div><button className={`btn btn-small ${equipped ? 'btn-secondary' : 'btn-outline'}`} onClick={() => onUse(l)}>{equipped ? t('equipped') : t('equip')}</button></div>; })}</div> : <div className="inline-empty"><div className="empty-mark"><Icon name="grid" size={20} /></div><p>{t('bagEmpty')}</p></div>}</Modal>;
+  return <Modal open={open} onClose={onClose} title={t('bag')} subtitle={`${items.length} · ${t('yourSparks')}: ${user.sparks}`} size="md">{items.length ? <div className="bag-list">{items.map((l) => { const equipped = user.frame === l.id || user.theme === l.id || user.stickerPack === l.id || user.badge === l.id; return <div className="bag-row" key={l.id}><span className={`bag-thumb thumb-${l.kind}`} style={{ '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? '#ffb987' } as React.CSSProperties}>{l.kind === 'stickers' && l.stickers?.[0] ? <VectorBadge id={l.stickers[0]} size="sm" /> : <Icon name={l.kind === 'theme' ? 'palette' : l.kind === 'badge' ? 'shield' : 'spark'} size={15} />}</span><div className="bag-copy"><b>{l.name}</b><small>{t(l.kind)}</small></div><button className={`btn btn-small ${equipped ? 'btn-secondary' : 'btn-outline'}`} onClick={() => onUse(l)}>{equipped ? t('equipped') : t('equip')}</button></div>; })}</div> : <div className="inline-empty"><div className="empty-mark"><Icon name="grid" size={20} /></div><p>{t('bagEmpty')}</p></div>}</Modal>;
 }
 
 function GiftModal({ open, onClose, listing, balance, shared, people, onGift }: { open: boolean; onClose: () => void; listing: Listing | null; balance: number; shared: boolean; people: User[]; onGift: (recipientId: string) => void }) {

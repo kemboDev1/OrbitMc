@@ -274,6 +274,7 @@ const ru: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   storageFallbackHelp: 'В этом браузере мало места. Попробуйте открыть приложение в другом браузере.',
   hubGroupCode: 'Код группы (необязательно)', hubGroupCodeExample: 'Например, GW126',
   adminGift: 'Выбрать подарок', adminGiftChoose: 'Товар магазина', adminGiftHint: 'Товар бесплатно появится в коллекции пользователя.', adminGiftSend: 'Отправить подарок',
+  badge: 'Значки', creatorBadge: 'Значок профиля', badgeLabel: 'Название значка', badgeLabelExample: 'Наставник или Поддержка', badgeLabelHelp: 'Название значка должно содержать не менее 2 букв.', badgeColors: 'Цвета значка', badgeBackground: 'Фон', badgeText: 'Текст', badgeOutline: 'Контур', editBadge: 'Настроить значок', badgeUpdated: 'Значок обновлён.', badgeCustomizeHint: 'Изменения появятся у всех владельцев значка.',
   reloadApp: 'Перезагрузить приложение',
 };
 

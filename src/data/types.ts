@@ -59,6 +59,7 @@ export interface User {
   frame: ID | null;
   theme: ID | null;
   stickerPack?: ID | null;
+  badge?: ID | null;
   accent: string | null;
   ring: boolean;
   lastDaily: number;
@@ -124,7 +125,14 @@ export interface Message {
   poll?: PollData;
 }
 
-export type ListingKind = 'stickers' | 'theme' | 'frame' | 'bundle';
+export type ListingKind = 'stickers' | 'theme' | 'frame' | 'bundle' | 'badge';
+
+export interface BadgeData {
+  label: string;
+  background: string;
+  foreground: string;
+  border: string;
+}
 
 export interface ThemeData {
   dark: boolean;
@@ -167,6 +175,7 @@ export interface Listing {
   stickers?: string[];
   theme?: ThemeData;
   frame?: FrameData;
+  badge?: BadgeData;
   /** True when the listing is persisted and sold through Supabase. */
   remote?: true;
 }

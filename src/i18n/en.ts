@@ -272,6 +272,7 @@ const en = {
   storageFallbackHelp: 'This browser has limited storage. Try opening the app in another browser.',
   hubGroupCode: 'Group code (optional)', hubGroupCodeExample: 'For example, GW126',
   adminGift: 'Choose a gift', adminGiftChoose: 'Shop item', adminGiftHint: 'This adds the item to their collection for free.', adminGiftSend: 'Send gift',
+  badge: 'Badges', creatorBadge: 'Profile badge', badgeLabel: 'Badge name', badgeLabelExample: 'Mentor or Support', badgeLabelHelp: 'Use at least 2 letters for the badge name.', badgeColors: 'Badge colors', badgeBackground: 'Background', badgeText: 'Text', badgeOutline: 'Outline', editBadge: 'Customize badge', badgeUpdated: 'Badge updated.', badgeCustomizeHint: 'Changes apply to the badge and its wearers.',
   reloadApp: 'Reload app',
 } as const;
 

@@ -9,6 +9,7 @@ export function Avatar({ user, size = 'md', showStatus = false }: { user?: User 
   if (!user) return <div className={`avatar avatar-${size} avatar-blank`} aria-hidden="true">?</div>;
   const color = user.accent ?? `hsl(${user.hue || hueOf(user.username)} 46% 44%)`;
   const frame = user.frame ? db.get().listings[user.frame]?.frame : undefined;
+  const badge = user.badge ? db.get().listings[user.badge]?.badge : undefined;
   const isMax = hasAura(user.id) && user.aura?.tier === 'nova';
   const motionClass = frameMotionClass(frame);
   const hasCustomStroke = !frame && !!user.profileStroke;
@@ -29,6 +30,7 @@ export function Avatar({ user, size = 'md', showStatus = false }: { user?: User 
         {user.avatar ? <img src={user.avatar} alt="" loading="lazy" decoding="async" /> : initials(user.name)}
       </span>
       {showStatus && <i className={`status-dot status-${user.presence}`} />}
+      {badge && size !== 'xs' && <span className="avatar-custom-badge" style={{ '--badge-bg': badge.background, '--badge-fg': badge.foreground, '--badge-border': badge.border } as React.CSSProperties}>{badge.label}</span>}
       {hasAura(user.id) && size !== 'xs' && (
         <span className={`aura-tiny ${isMax ? 'is-max' : ''}`}>
           {isMax ? <Crown size={9} strokeWidth={2.4} /> : <Sparkles size={9} strokeWidth={2.4} />}
