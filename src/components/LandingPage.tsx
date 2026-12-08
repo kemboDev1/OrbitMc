@@ -21,7 +21,7 @@ export function LandingPage({ onEnter }: { onEnter: () => void }) {
         <a href="#features">{t('landingFeaturesNav')}</a><a href="#plans">{t('aura')}</a><a href="#install">{t('landingInstallNav')}</a>
       </nav>
       <div className="landing-nav-actions">
-        <LanguageSelect variant="pill" />
+        <LanguageSelect variant="pill" compact />
         <button className="landing-icon-button" aria-label={t('landingThemeToggle')} title={t('landingThemeToggle')} onClick={() => themeMode.set(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17}/></button>
         <button className="landing-signin" onClick={onEnter}>{t('signIn')}</button>
       </div>
