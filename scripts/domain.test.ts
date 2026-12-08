@@ -8,7 +8,7 @@ import { clearHistory, deleteConversation, getDisplayName, getMuteUntil, hiddenB
 import { AppError } from '../src/data/errors';
 import { addRoom, joinInvite, kickHubMember, leaveHub, makeHub, setHubMemberRole, updateHub, updateRoom } from '../src/data/hubs';
 import { adminAdjustSparks, adminGrantAura, adminToggleListingFeatured, adminToggleSuspended, getWorkspaceStats, isAdminUser } from '../src/data/admin';
-import { buyListing, cancelAura, claimDaily, computeOrbitXP, createListing, equipListing, giftListing, hasAura, subscribeAura } from '../src/data/market';
+import { buyListing, cancelAura, claimDaily, computeOrbitXP, createListing, equipListing, getListingFavoriteCount, giftListing, hasAura, subscribeAura, toggleFavoriteListing } from '../src/data/market';
 import { updateProFlex, updateProfile } from '../src/data/profile';
 import { SPARKS_PACKS, startCheckout } from '../src/data/billing';
 import { BRAND_CONFIG } from '../src/brand.config';
@@ -47,6 +47,13 @@ test('local profile previews, chats, rooms, bazaar and backups keep working', as
   const recipient = addUser('user_gift', 'gift_user');
   assert.ok(Object.values(db.get().listings).some((listing) => listing.sellerId === 'orbit-studio' && listing.kind === 'theme'), 'the starter collection includes original themes');
   assert.ok(Object.values(db.get().listings).filter((listing) => listing.sellerId === 'orbit-studio').every((listing) => listing.kind !== 'stickers'), 'the studio shop does not seed sticker products');
+  const favoritedListingId = Object.keys(db.get().listings)[0];
+  db.transaction((data) => { data.listings[favoritedListingId].sales = 1; });
+  assert.equal(getListingFavoriteCount(favoritedListingId), 0, 'sales are not counted as favorites');
+  toggleFavoriteListing(user.id, favoritedListingId);
+  assert.equal(getListingFavoriteCount(favoritedListingId), 1);
+  toggleFavoriteListing(user.id, favoritedListingId);
+  assert.equal(getListingFavoriteCount(favoritedListingId), 0, 'removing a favorite updates the count');
 
   assert.equal(validateName('  Test   User '), 'Test User');
   assert.equal(validateBio(' hello '), 'hello');

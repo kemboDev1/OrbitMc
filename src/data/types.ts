@@ -176,6 +176,7 @@ export interface Listing {
   price: number;
   sellerId: ID;
   sales: number;
+  favoriteCount?: number;
   createdAt: number;
   auraOnly?: boolean;
   featured?: boolean;

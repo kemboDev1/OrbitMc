@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, Heart, Lock, Sparkles } from 'lucide-react';
+import { ExternalLink, Heart, Lock, ShoppingBag, Sparkles } from 'lucide-react';
 import type { DB, Listing, ListingKind, User } from '../data/types';
-import { buyListing, claimDaily, createListing, equipListing, getAura, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
+import { buyListing, claimDaily, createListing, equipListing, getAura, getListingFavoriteCount, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
 import { useI18n } from '../i18n';
 import { AppError } from '../data/errors';
 import { AURA, LIMITS, STUDIO_URL } from '../config';
@@ -99,6 +99,10 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     try { await giftListing(user.id, recipientId, giftItem.id); tell(t('giftSent'), 'good'); setGiftItem(null); }
     catch (e) { report(e); }
   };
+  const toggleFavorite = async (listing: Listing) => {
+    try { await toggleFavoriteListing(user.id, listing.id); }
+    catch (e) { report(e); }
+  };
 
   if (badgeStudioOpen) return <BadgeStudioPage db={db} user={user} initialBadgeId={badgeStudioInitialId} onBack={() => setBadgeStudioOpen(false)} />;
 
@@ -159,6 +163,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
       const listingAbout = lang === 'uz' ? l.aboutUz ?? l.about : lang === 'ru' ? l.aboutRu ?? l.about : l.about;
       const isOwned = user.inventory.includes(l.id) || l.sellerId === user.id;
       const isInUse = user.theme === l.id || user.frame === l.id || user.stickerPack === l.id || user.badge === l.id;
+      const favoriteCount = getListingFavoriteCount(l.id);
       return <article className="product-card" key={l.id} style={{
         '--product-order': index,
         '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? (l.kind === 'stickers' ? '#252236' : '#f1ded6'),
@@ -196,10 +201,16 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
         <div className="product-meta">
           <div className="product-title-line"><h3 title={listingName}>{listingName}</h3><span className="product-price"><Icon name="spark" size={13} />{l.price}</span></div>
           <p>{listingAbout}</p>
-          <div className="product-foot"><span className="seller"><Avatar user={seller} size="xs" />{seller?.name ?? t('you')}</span><span className="product-sales">{l.sales.toLocaleString(lang)} <Icon name="heart" size={12} /></span></div>
+          <div className="product-foot">
+            <span className="seller"><Avatar user={seller} size="xs" />{seller?.name ?? t('you')}</span>
+            <span className="product-foot-stats">
+              <span className="product-sales" title={t('marketSalesCount', { count: l.sales.toLocaleString(lang) })} aria-label={t('marketSalesCount', { count: l.sales.toLocaleString(lang) })}>{l.sales.toLocaleString(lang)} <ShoppingBag size={12} aria-hidden="true" /></span>
+              <span className="product-favorites" title={t('marketFavoritesCount', { count: favoriteCount.toLocaleString(lang) })} aria-label={t('marketFavoritesCount', { count: favoriteCount.toLocaleString(lang) })}>{favoriteCount.toLocaleString(lang)} <Heart size={12} aria-hidden="true" /></span>
+            </span>
+          </div>
           <div className="product-actions">
             {isOwned ? <button className={`btn ${isInUse ? 'btn-secondary' : 'btn-outline'} btn-small`} onClick={() => useItem(l)}>{isInUse ? t('equipped') : t('equip')}</button> : <button className="btn btn-primary btn-small" onClick={() => buy(l)}><Icon name="spark" size={14} />{l.price} {t('sparks')}</button>}
-            <button type="button" className={`icon-btn fav-action ${favIds.includes(l.id) ? 'is-fav' : ''}`} title={t('favorites')} aria-label={t('favorites')} onClick={() => toggleFavoriteListing(user.id, l.id)}><Heart size={15} fill={favIds.includes(l.id) ? 'currentColor' : 'none'} /></button>
+            <button type="button" className={`icon-btn fav-action ${favIds.includes(l.id) ? 'is-fav' : ''}`} title={t('favorites')} aria-label={t('favorites')} onClick={() => void toggleFavorite(l)}><Heart size={15} fill={favIds.includes(l.id) ? 'currentColor' : 'none'} /></button>
             <button type="button" className="icon-btn gift-action" title={t('sendGift')} aria-label={t('sendGift')} onClick={() => setGiftItem(l)}><Icon name="gift" size={15} /></button>
             {l.sellerId === user.id && l.kind === 'badge' && <button className="icon-btn" title={t('editBadge')} aria-label={t('editBadge')} onClick={() => { setBadgeStudioInitialId(l.id); setBadgeStudioOpen(true); }}><Icon name="palette" size={14} /></button>}
             {l.sellerId === user.id && <button className="icon-btn danger-ghost" title={t('removeListing')} aria-label={t('removeListing')} onClick={() => setRemoveItem(l)}><Icon name="trash" size={14} /></button>}

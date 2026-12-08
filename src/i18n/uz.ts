@@ -224,6 +224,8 @@ const uz: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   customAmount: 'Miqdor',
   grantBtn: 'Berish',
   favorites: 'Sevimlilar',
+  marketSalesCount: 'Sotilgan: {count}',
+  marketFavoritesCount: 'Sevimlilar: {count}',
   noFavorites: 'Hali sevimli mahsulotlar yo‘q. Do‘kondagi yurakcha tugmasini bosing.',
   roleMember: 'A’zo',
   roleMod: 'Moderator',

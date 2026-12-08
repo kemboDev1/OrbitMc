@@ -223,6 +223,8 @@ const en = {
   customAmount: 'Amount',
   grantBtn: 'Grant',
   favorites: 'Favorites',
+  marketSalesCount: 'Sold: {count}',
+  marketFavoritesCount: 'Favorites: {count}',
   noFavorites: 'No favorite items yet. Tap the heart icon on any Shop asset.',
   roleMember: 'Member',
   roleMod: 'Moderator',

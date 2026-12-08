@@ -3,7 +3,7 @@ import { uid } from '../lib/util';
 import { db } from './db';
 import { AppError } from './errors';
 import type { AuraTier, BadgeData, Listing, ListingKind, ThemeData, FrameData, User } from './types';
-import { claimRemoteDaily, createRemoteListing, purchaseRemoteListing, removeRemoteListing, updateRemoteBadgeListing, updateRemoteProfile } from './cloud';
+import { claimRemoteDaily, createRemoteListing, purchaseRemoteListing, removeRemoteListing, toggleRemoteMarketFavorite, updateRemoteBadgeListing, updateRemoteProfile } from './cloud';
 import { saveCosmetics } from './cosmetics';
 
 export function getAura(user: User) {
@@ -266,7 +266,18 @@ export function computeOrbitXP(user: User): { xp: number; level: number; rank: s
   return { xp, level, rank, nextLevelXp, progressPct };
 }
 
-export function toggleFavoriteListing(userId: string, listingId: string): boolean {
+export function getListingFavoriteCount(listingId: string): number {
+  const state = db.get();
+  const listing = state.listings[listingId];
+  if (listing?.remote) return Math.max(0, listing.favoriteCount ?? 0);
+  return Object.values(state.users).filter((user) => user.favorites?.includes(listingId)).length;
+}
+
+export function toggleFavoriteListing(userId: string, listingId: string): boolean | Promise<void> {
+  const state = db.get();
+  if (state.users[userId]?.serverBacked && state.listings[listingId]?.remote) {
+    return toggleRemoteMarketFavorite(userId, listingId);
+  }
   let favored = false;
   db.transaction((d) => {
     const user = d.users[userId];

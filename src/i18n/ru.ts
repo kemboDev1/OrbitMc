@@ -225,6 +225,8 @@ const ru: { [K in keyof typeof en]: (typeof en)[K] extends string ? string : { [
   customAmount: 'Сумма',
   grantBtn: 'Выдать',
   favorites: 'Избранное',
+  marketSalesCount: 'Продано: {count}',
+  marketFavoritesCount: 'В избранном: {count}',
   noFavorites: 'Избранных товаров пока нет. Нажмите на сердце на любой карточке.',
   roleMember: 'Участник',
   roleMod: 'Модератор',

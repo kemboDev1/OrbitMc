@@ -3,7 +3,7 @@ import type { BadgeData, CreditTransaction, FrameData, Hub, Message, Presence, R
 import { requireSupabase } from '../lib/supabase';
 import { AppError } from './errors';
 import { replaceRemoteBlocks, setRemoteBlocked } from './chatControls';
-import { getCosmetics } from './cosmetics';
+import { getCosmetics, saveCosmetics } from './cosmetics';
 import type { Listing, ListingKind } from './types';
 
 interface ProfileRow {
@@ -82,6 +82,11 @@ type MarketSnapshot = {
   credit_history?: { amount: number | null; source: string; device_label: string | null; created_at: string }[];
 };
 
+type MarketFavoriteSnapshot = {
+  favorites: string[];
+  counts: Record<string, number>;
+};
+
 function coarseDeviceLabel(): string {
   const ua = navigator.userAgent;
   const platform = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Boshqa qurilma';
@@ -91,7 +96,7 @@ function coarseDeviceLabel(): string {
   return `${platform} · ${browser}`;
 }
 
-function mapMarketListing(row: MarketRow, previous?: Listing): Listing {
+function mapMarketListing(row: MarketRow, previous?: Listing, favoriteCount = previous?.favoriteCount ?? 0): Listing {
   const design = row.design ?? {};
   return {
     ...previous,
@@ -106,6 +111,7 @@ function mapMarketListing(row: MarketRow, previous?: Listing): Listing {
     price: row.price,
     sellerId: row.seller_id ?? 'orbit-studio',
     sales: row.sales,
+    favoriteCount,
     createdAt: new Date(row.created_at).getTime(),
     auraOnly: design.auraOnly === true,
     featured: row.featured === true || previous?.featured === true,
@@ -128,17 +134,31 @@ function mapMarketError(error: { code?: string } | null, fallback = 'shopUnavail
 
 export async function syncRemoteMarket(userId: string): Promise<void> {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('get_market_snapshot');
+  const [marketResponse, favoritesResponse] = await Promise.all([
+    client.rpc('get_market_snapshot'),
+    client.rpc('get_market_favorite_snapshot'),
+  ]);
+  const { data, error } = marketResponse;
   if (error) {
     if (error.code === 'PGRST202' || error.code === 'PGRST205') return;
     throw mapMarketError(error, 'err.backendUnavailable');
   }
+  if (favoritesResponse.error) throw mapMarketError(favoritesResponse.error, 'err.backendUnavailable');
   const snapshot = data as unknown as MarketSnapshot;
+  const favoriteSnapshot = favoritesResponse.data as unknown as MarketFavoriteSnapshot;
   if (!snapshot || !Array.isArray(snapshot.listings) || !snapshot.wallet || !Array.isArray(snapshot.purchases) || !snapshot.gift_totals) {
     throw new AppError('err.backendUnavailable');
   }
+  if (!favoriteSnapshot || !Array.isArray(favoriteSnapshot.favorites) ||
+      !favoriteSnapshot.favorites.every((id) => typeof id === 'string') ||
+      !favoriteSnapshot.counts || typeof favoriteSnapshot.counts !== 'object' || Array.isArray(favoriteSnapshot.counts) ||
+      !Object.values(favoriteSnapshot.counts).every((count) => Number.isInteger(count) && count >= 0)) {
+    throw new AppError('err.backendUnavailable');
+  }
   db.transaction((state) => {
-    for (const row of snapshot.listings) state.listings[row.id] = mapMarketListing(row, state.listings[row.id]);
+    for (const row of snapshot.listings) {
+      state.listings[row.id] = mapMarketListing(row, state.listings[row.id], favoriteSnapshot.counts[row.id] ?? 0);
+    }
     for (const person of Object.values(state.users)) {
       if (person.serverBacked) person.giftsReceivedCount = Math.max(0, Number(snapshot.gift_totals[person.id] ?? 0));
     }
@@ -148,9 +168,18 @@ export async function syncRemoteMarket(userId: string): Promise<void> {
       user.lastDaily = snapshot.wallet.daily_claimed_on ? Date.parse(`${snapshot.wallet.daily_claimed_on}T12:00:00Z`) : 0;
       user.inventory = [...new Set(snapshot.purchases.map((purchase) => purchase.listing_id))];
       user.giftsReceived = [...new Set(snapshot.purchases.filter((purchase) => !!purchase.gifted_by).map((purchase) => purchase.listing_id))].slice(-200);
+      user.favorites = [...favoriteSnapshot.favorites];
       user.creditHistory = (snapshot.credit_history ?? []).map((item): CreditTransaction => ({ amount: typeof item.amount === 'number' ? item.amount : null, source: item.source, deviceLabel: item.device_label, createdAt: Date.parse(item.created_at) }));
     }
   });
+  if (db.get().users[userId]?.serverBacked) saveCosmetics(userId, { favorites: favoriteSnapshot.favorites });
+}
+
+export async function toggleRemoteMarketFavorite(userId: string, listingId: string): Promise<void> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('toggle_market_favorite', { target_listing_id: listingId });
+  if (error || typeof data !== 'boolean') throw mapMarketError(error);
+  await syncRemoteMarket(userId);
 }
 
 export async function createRemoteListing(input: { userId: string; kind: ListingKind; name: string; about: string; price: number; design: Record<string, unknown> }): Promise<Listing> {

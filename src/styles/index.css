@@ -480,8 +480,9 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 .product-meta > p { display: -webkit-box; height: 29px; overflow: hidden; margin: 5px 0 9px; color: var(--muted); font-size: 8px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .product-foot { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding-top: 7px; border-top: 1px solid var(--line-soft); }
 .seller { display: flex; min-width: 0; align-items: center; gap: 5px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 8px; }
-.product-sales { display: flex; align-items: center; gap: 4px; color: var(--faint); font: 8px 'JetBrains Mono', monospace; }
-.product-sales svg { color: var(--faint); }
+.product-foot-stats { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.product-sales, .product-favorites { display: flex; align-items: center; gap: 4px; color: var(--faint); font: 8px 'JetBrains Mono', monospace; }
+.product-sales svg { color: var(--faint); }.product-favorites svg { color: var(--danger); }
 .product-actions { display: flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 9px; }
 .product-actions > .btn:first-child { flex: 1; }
 .danger-ghost { width: 28px; height: 28px; flex-basis: 28px; color: var(--danger); }
@@ -779,7 +780,7 @@ body { font-size: 14px; }
 .setting-row p, .toggle-row p, .privacy-notice p, .privacy-warning p { font-size: 12px; line-height: 1.6; }
 .product-title-line h3, .person-card-info h3, .hub-card-head h3, .discover-copy h3 { font-size: 13px; }
 .product-meta > p, .person-card-info p, .discover-copy p { font-size: 12px; line-height: 1.55; }
-.product-foot, .person-card-info small, .product-sales { font-size: 11px; }
+.product-foot, .person-card-info small, .product-sales, .product-favorites { font-size: 11px; }
 .mobile-nav button { font-size: 10px; font-weight: 600; }
 .composer-box textarea { font-size: 14px; }
 .auth-submit { min-height: 46px; }
@@ -895,7 +896,7 @@ body { font-size: 14px; }
 .product-title-line h3 { font-size: 14px; }
 .product-price { font-size: 11px; }
 .product-meta > p { min-height: 38px; height: auto; font-size: 12px; line-height: 1.6; }
-.product-foot, .product-sales { font-size: 11px; }
+.product-foot, .product-sales, .product-favorites { font-size: 11px; }
 .creator-live-preview { gap: 10px; padding: 12px; border-radius: 12px; }
 .creator-live-label { font-size: 11px; }
 .creator-preview-stage { min-height: 184px; border-radius: 10px; }
