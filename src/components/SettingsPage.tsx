@@ -121,7 +121,7 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
         hideGiftSenders,
       });
       if (isPro) {
-        updateProFlex(user.id, { chatFont, messageEffect });
+        await updateProFlex(user.id, { chatFont, messageEffect });
       }
       tell(t('profileSaved'), 'good');
     } catch (err) { tell(err instanceof AppError ? t(err.key) : t('err.saveFailed'), 'bad'); }
@@ -315,6 +315,10 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
                       {MESSAGE_EFFECTS.map((ef) => <option key={ef} value={ef}>{ef.toUpperCase()}</option>)}
                     </select>
                   </label>
+                </div>
+                <div className="pro-flex-preview" aria-hidden="true">
+                  <span className="pro-flex-preview-caption">ORBIT+ · {messageEffect.toUpperCase()}</span>
+                  <div className={`message-text font-${chatFont} ${messageEffect === 'none' ? '' : `effect-${messageEffect}`}`}>Aa · OrbitMc</div>
                 </div>
               </div>
             </div>

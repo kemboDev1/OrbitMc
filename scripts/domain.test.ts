@@ -9,7 +9,7 @@ import { AppError } from '../src/data/errors';
 import { addRoom, joinInvite, kickHubMember, leaveHub, makeHub, setHubMemberRole, updateHub, updateRoom } from '../src/data/hubs';
 import { adminAdjustSparks, adminGrantAura, adminToggleListingFeatured, adminToggleSuspended, getWorkspaceStats, isAdminUser } from '../src/data/admin';
 import { buyListing, cancelAura, claimDaily, computeOrbitXP, createListing, equipListing, giftListing, hasAura, subscribeAura } from '../src/data/market';
-import { updateProfile } from '../src/data/profile';
+import { updateProFlex, updateProfile } from '../src/data/profile';
 import { SPARKS_PACKS, startCheckout } from '../src/data/billing';
 import { BRAND_CONFIG } from '../src/brand.config';
 import { isStorageMediaUrl } from '../src/lib/storage';
@@ -58,6 +58,9 @@ test('local profile previews, chats, rooms, bazaar and backups keep working', as
   const message = await sendMessage({ channel: dm, userId: user.id, text: 'Hello, little corner.' });
   const vectorMessage = await sendMessage({ channel: dm, userId: user.id, text: '', sticker: 'badge:rocket' });
   assert.equal(vectorMessage.sticker, 'badge:rocket', 'vector stickers can be sent as standalone chat messages');
+  await updateProFlex(user.id, { chatFont: 'mono', messageEffect: 'glow' });
+  assert.equal(db.get().users[user.id].chatFont, 'mono');
+  assert.equal(db.get().users[user.id].messageEffect, 'glow', 'saved Pro message effects apply to the sender profile');
   await editMessage(dm, message.id, user.id, 'A revised hello.');
   await addReaction(dm, message.id, user.id, '✨');
   await pinMessage(dm, message.id, user.id);

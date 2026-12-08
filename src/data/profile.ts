@@ -88,19 +88,18 @@ export async function updateProfile(userId: string, input: {
   });
 }
 
-export function updateProFlex(userId: string, patch: { chatFont?: 'sans' | 'display' | 'mono' | 'serif'; messageEffect?: 'none' | 'glow' | 'aurora' | 'ember' }): void {
-  let serverBacked = false;
+export async function updateProFlex(userId: string, patch: { chatFont?: 'sans' | 'display' | 'mono' | 'serif'; messageEffect?: 'none' | 'glow' | 'aurora' | 'ember' }): Promise<void> {
+  const currentUser = db.get().users[userId];
+  if (!currentUser || currentUser.bot) throw new AppError('err.notMember');
+  if (currentUser.serverBacked) await updateRemoteProfile(userId, patch);
+
   db.transaction((d) => {
     const user = d.users[userId];
     if (!user || user.bot) throw new AppError('err.notMember');
-    serverBacked = !!user.serverBacked;
     if (patch.chatFont !== undefined) user.chatFont = patch.chatFont;
     if (patch.messageEffect !== undefined) user.messageEffect = patch.messageEffect;
     saveCosmetics(userId, { chatFont: user.chatFont, messageEffect: user.messageEffect });
   });
-  if (serverBacked) {
-    void updateRemoteProfile(userId, patch).catch(() => undefined);
-  }
 }
 
 export function updateAccent(userId: string, accent: string | null): void {

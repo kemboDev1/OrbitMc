@@ -1608,6 +1608,9 @@ button, a { transition-duration: .18s; }
 .pro-flex-box { padding: 14px; border: 1px solid color-mix(in srgb, var(--aura) 38%, var(--line)); border-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--aura) 9%, var(--bg)), var(--panel)); }
 .pro-flex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .pro-flex-head strong { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--aura); }
+.pro-flex-preview { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 9px; background: color-mix(in srgb, var(--aura) 5%, var(--panel)); }
+.pro-flex-preview-caption { color: var(--muted); font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .08em; }
+.pro-flex-preview .message-text { width: fit-content; }
 .pro-flex-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; }
 .pro-flex-pill.tier-ember { background: linear-gradient(135deg, #f3a45840, #ff6c3728); color: #ffb476; border: 1px solid #f3a45855; }
 .pro-flex-pill.tier-flare { background: linear-gradient(135deg, #ff7a5945, #ff478530); color: #ff9c86; border: 1px solid #ff7a5966; box-shadow: 0 0 12px #ff7a5933; }
@@ -1619,13 +1622,24 @@ button, a { transition-duration: .18s; }
 .font-mono { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
 .font-serif { font-family: Georgia, 'Times New Roman', serif; }
 
-.message-bubble.effect-glow { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 8px 24px color-mix(in srgb, var(--accent) 20%, transparent); }
+.message-text.effect-glow { display: table; max-width: min(100%, 560px); padding: 8px 11px; border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line)); border-radius: 6px 12px 12px; background: color-mix(in srgb, var(--accent) 13%, var(--raised)); text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 48%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 34%, transparent); animation: message-glow-pulse 2.6s ease-in-out infinite alternate; }
+.message-scroll.bubbles-layout .message-row.effect-glow .message-text { border-color: color-mix(in srgb, var(--accent) 58%, var(--line)); background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 18%, var(--raised)), color-mix(in srgb, #9d8cff 11%, var(--raised))); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--accent) 34%, transparent); }
+.message-scroll.bubbles-layout .message-row.mine.effect-glow .message-text { border-radius: 12px 4px 12px 12px; }
 .message-bubble.effect-aurora { border-color: #9d8cff88; background: linear-gradient(135deg, color-mix(in srgb, #9d8cff 15%, var(--panel)), color-mix(in srgb, #44d9e6 12%, var(--raised))); box-shadow: 0 8px 26px #8f7dff28; }
 .message-bubble.effect-ember { border-color: #ff7a5988; background: linear-gradient(135deg, color-mix(in srgb, #ff6c37 16%, var(--panel)), color-mix(in srgb, #f3c875 10%, var(--raised))); box-shadow: 0 8px 26px #ff6c3728; }
 
-.message-text.effect-glow { text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 32%, transparent); }
+@keyframes message-glow-pulse {
+  from { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 12px 1px color-mix(in srgb, var(--accent) 24%, transparent); }
+  to { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 58%, transparent), 0 0 22px 4px color-mix(in srgb, var(--accent) 44%, transparent); }
+}
+
+.message-scroll.bubbles-layout .message-row.effect-glow .message-text { animation-name: message-glow-pulse; }
 .message-text.effect-aurora { padding: 4px 9px; border-radius: 8px; border-left: 2px solid #9d8cff; background: color-mix(in srgb, #9d8cff 9%, transparent); }
 .message-text.effect-ember { padding: 4px 9px; border-radius: 8px; border-left: 2px solid #ff7a59; background: color-mix(in srgb, #ff6c37 9%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .message-text.effect-glow { animation: none; }
+}
 
 /* Orbit Studio Platform CTA Card */
 .studio-platform-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 18px 0 22px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--aura) 42%, var(--line)); border-radius: 14px; background: linear-gradient(130deg, color-mix(in srgb, var(--aura) 11%, var(--panel)), color-mix(in srgb, var(--accent) 8%, var(--raised))); box-shadow: 0 10px 28px #00000018; }
