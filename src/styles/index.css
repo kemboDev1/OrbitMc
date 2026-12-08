@@ -1853,9 +1853,12 @@ button, a { transition-duration: .18s; }
   .hub-card-info { padding: 10px; }
   .hub-card-head h3, .product-title-line h3 { font-size: 12px !important; }
   .hub-card-info > p, .product-meta > p, .person-card-info p, .discover-copy p { font-size: 11px !important; line-height: 1.5; }
-  .settings-nav a { min-height: 40px; padding-inline: 10px; font-size: 11px; }
+  .settings-nav a { min-height: 44px; padding-inline: 10px; font-size: 11px; }
+  .profile-fields { grid-template-columns: minmax(0, 1fr); }
   .setting-row, .toggle-row { gap: 12px; }
   .setting-row p, .toggle-row p, .privacy-notice p, .privacy-warning p { font-size: 12px; }
+  .mobile-room-strip button { min-height: 44px; }
+  .product-actions > .icon-btn { width: 36px; min-width: 36px; height: 44px; flex-basis: 36px; }
   .landing-nav { min-height: 72px; }
   .landing-signin, .landing-icon-button { min-height: 44px; }
   .landing-preview-wrap { min-height: 330px; }
@@ -1863,7 +1866,11 @@ button, a { transition-duration: .18s; }
 }
 
 @media (max-width: 380px) {
-  .hub-grid { grid-template-columns: 1fr !important; }
+  .page-content { padding-right: 12px; padding-left: 12px; }
+  .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+  .hub-card-cover { height: 91px; }
+  .hub-card-info { padding: 8px; }
+  .hub-card-head h3 { max-width: calc(100% - 32px); font-size: 11px !important; }
   .landing-brand { gap: 5px; font-size: 11px; }
   .landing-nav-actions { gap: 4px; }
   .landing-hero { padding-top: 42px; }
