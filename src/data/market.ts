@@ -8,7 +8,7 @@ import { saveCosmetics } from './cosmetics';
 
 export function getAura(user: User) {
   const sub = user.aura;
-  return sub && Math.abs(sub.renews) > Date.now() ? sub : null;
+  return sub && (sub.renews === null || Math.abs(sub.renews) > Date.now()) ? sub : null;
 }
 
 export function claimDaily(userId: string): number | Promise<number> {
@@ -243,7 +243,7 @@ export function subscribeAura(userId: string, tier: AuraTier, cycle: 'month' | '
 export function cancelAura(userId: string): void {
   db.transaction((d) => {
     const user = d.users[userId];
-    if (!user?.aura) return;
+    if (!user?.aura || user.aura.renews === null) return;
     user.aura.renews = -Math.abs(user.aura.renews); // negative expiry means no renewal; retain perks until its absolute date
     saveCosmetics(userId, { aura: user.aura });
   });

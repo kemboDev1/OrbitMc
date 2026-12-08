@@ -184,9 +184,35 @@ export async function purchaseRemoteListing(userId: string, listingId: string, g
 export async function claimRemoteDaily(userId: string): Promise<number> {
   const client = requireSupabase();
   const { data, error } = await client.rpc('claim_daily_market_sparks');
-  if (error) throw error.code === '23505' ? new AppError('dailyDone') : mapMarketError(error);
-  await syncRemoteMarket(userId);
-  return typeof data === 'number' ? data : 0;
+  if (error) {
+    if (error.code === '23505') {
+      try {
+        await syncRemoteMarket(userId);
+      } catch (syncError) {
+        console.error('Could not refresh market after duplicate daily claim', syncError);
+        db.transaction((state) => {
+          const user = state.users[userId];
+          if (user) user.lastDaily = Date.parse(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`);
+        });
+      }
+      throw new AppError('dailyDone');
+    }
+    throw mapMarketError(error);
+  }
+  const reward = typeof data === 'number' ? data : 0;
+  try {
+    await syncRemoteMarket(userId);
+  } catch (syncError) {
+    console.error('Could not refresh market after successful daily claim', syncError);
+    db.transaction((state) => {
+      const user = state.users[userId];
+      if (user) {
+        user.sparks = Math.min(99_999, user.sparks + reward);
+        user.lastDaily = Date.parse(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`);
+      }
+    });
+  }
+  return reward;
 }
 
 export async function removeRemoteListing(userId: string, listingId: string): Promise<void> {
@@ -226,18 +252,18 @@ function toUser(row: ProfileRow, previous?: User): User {
     serverBacked: true,
     bot: undefined,
     auth: undefined,
-    isAdmin: (row.role === 'admin') || previous?.isAdmin || saved?.isAdmin,
-    role: row.role ?? previous?.role ?? saved?.role ?? 'member',
+    isAdmin: row.role === 'admin',
+    role: row.role ?? 'member',
     favorites: previous?.favorites ?? saved?.favorites ?? [],
     xpMilestonesClaimed: previous?.xpMilestonesClaimed ?? saved?.xpMilestonesClaimed ?? [],
-    aura: row.aura_tier && row.aura_renews_at
+    aura: row.aura_tier
       ? {
         tier: row.aura_tier,
         cycle: row.aura_cycle ?? 'month',
         since: new Date(row.created_at).getTime(),
-        renews: new Date(row.aura_renews_at).getTime(),
+        renews: row.aura_renews_at ? new Date(row.aura_renews_at).getTime() : null,
       }
-      : (previous?.aura ?? saved?.aura ?? null),
+      : null,
     sparks: previous?.sparks ?? 300,
     inventory: previous?.inventory ?? [],
     frame: row.equipped_frame ?? saved?.frame ?? previous?.frame ?? null,
@@ -558,7 +584,10 @@ export async function fetchOlderRemoteHubMessages(channel: string, userId: strin
 export async function fetchProfile(userId: string): Promise<User> {
   const client = requireSupabase();
   const { data, error } = await client.from('profiles').select('*').eq('id', userId).single();
-  if (error) throw new AppError(error.code === 'PGRST116' ? 'err.profileMissing' : 'err.backendUnavailable');
+  if (error) {
+    console.error('Profile fetch failed', { code: error.code, message: error.message });
+    throw new AppError(error.code === 'PGRST116' ? 'err.profileMissing' : 'err.backendUnavailable');
+  }
   return toUser(data as ProfileRow, db.get().users[userId]);
 }
 
@@ -790,6 +819,16 @@ export async function adminRemoteGrantSparks(targetUserId: string, amount: numbe
   const { data, error } = await client.rpc('admin_grant_sparks', { target_user_id: targetUserId, amount });
   if (error || typeof data !== 'number') throw new AppError('err.notMember');
   return data;
+}
+
+export async function adminRemoteGrantAura(targetUserId: string, tier: 'ember' | 'flare' | 'nova' | null, expiresAt: number | null): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('admin_set_user_aura', {
+    target_user_id: targetUserId,
+    next_tier: tier,
+    expires_at: expiresAt === null ? null : new Date(expiresAt).toISOString(),
+  });
+  if (error) throw new AppError('err.notMember');
 }
 
 export async function adminRemoteSetRole(targetUserId: string, role: 'member' | 'mod' | 'admin'): Promise<void> {

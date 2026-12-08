@@ -21,7 +21,7 @@ import { tell, tellUndo } from './Toast';
 import { AppError } from '../data/errors';
 import { AURA, LIMITS } from '../config';
 import { clearHistory, deleteConversation, getMuteUntil, hiddenBefore, hideMessage, isMessageHidden, restoreHistory, setCustomNickname, setMutedFor, useChatControls } from '../data/chatControls';
-import { HubSymbol, VectorBadge, VerifiedBadge } from './VectorAssets';
+import { HubSymbol, VECTOR_BADGES, VectorBadge, VerifiedBadge } from './VectorAssets';
 
 const quickEmoji = ['😀', '😂', '🥹', '😍', '😎', '🥳', '🤔', '😭', '🫶', '❤️', '🧡', '💛', '💚', '💙', '💜', '🤍', '🔥', '✨', '⭐', '🎉', '👏', '🙌', '🤝', '👍', '👀', '💯', '🌷', '☀️', '🌙', '☕', '🍰', '🎓', '💻', '🎨', '🚀', '🏆'];
 
@@ -36,6 +36,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiTab, setEmojiTab] = useState<'emoji' | 'vectors'>('emoji');
   const [attachOpen, setAttachOpen] = useState(false);
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const [messageMenuPosition, setMessageMenuPosition] = useState<{ left: number; top: number } | null>(null);
@@ -233,6 +234,19 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
       textareaRef.current?.focus();
       if (pref.sound) chime();
     } catch (err) { report(err); }
+  };
+
+  const sendVectorSticker = async (sticker: string) => {
+    if (!channel || blockedConversation || !canPost) return;
+    try {
+      await sendMessage({ channel, userId: user.id, text: composer.trim(), sticker, reply });
+      setComposer('');
+      setReply(undefined);
+      setEmojiOpen(false);
+      if (pref.sound) chime();
+    } catch (error) {
+      report(error);
+    }
   };
 
   const keySend = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -731,15 +745,26 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
       <form className="composer-wrap" onSubmit={submit}>
         {emojiOpen && (
           <div className="composer-drawer" role="group" aria-label={t('emoji')}>
-            <div className="composer-drawer-head"><span><Smile size={14} />{t('emojiTab')}</span></div>
+            <div className="composer-drawer-head">
+              <button type="button" className={emojiTab === 'emoji' ? 'active' : ''} aria-pressed={emojiTab === 'emoji'} onClick={() => setEmojiTab('emoji')}><Smile size={14} />{t('emojiTab')}</button>
+              <button type="button" className={emojiTab === 'vectors' ? 'active' : ''} aria-pressed={emojiTab === 'vectors'} onClick={() => setEmojiTab('vectors')}><Icon name="spark" size={14} />{t('vectorStickers')}</button>
+            </div>
             <div className="composer-drawer-body">
-              <div className="composer-emoji-grid">
-                {quickEmoji.map((emoji, i) => (
-                  <button key={`${emoji}${i}`} type="button" onClick={() => { setComposer((v) => v + emoji); setEmojiOpen(false); textareaRef.current?.focus(); }}>
-                    {emoji}
-                  </button>
-                ))}
-              </div>
+              {emojiTab === 'emoji'
+                ? <div className="composer-emoji-grid">
+                    {quickEmoji.map((emoji, i) => (
+                      <button key={`${emoji}${i}`} type="button" onClick={() => { setComposer((v) => v + emoji); setEmojiOpen(false); textareaRef.current?.focus(); }}>
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                : <div className="composer-vector-grid">
+                    {VECTOR_BADGES.map((badge) => (
+                      <button key={badge.id} type="button" title={badge.label} aria-label={badge.label} onClick={() => void sendVectorSticker(badge.id)}>
+                        <VectorBadge id={badge.id} size="sm" />
+                      </button>
+                    ))}
+                  </div>}
             </div>
           </div>
         )}

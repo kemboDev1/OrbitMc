@@ -24,7 +24,7 @@ function validDB(x: unknown): x is DB {
     if (u.auth !== undefined && (!record(u.auth) || typeof u.auth.salt !== 'string' || typeof u.auth.hash !== 'string' || u.auth.iter !== LIMITS.pbkdf2 || !/^[A-Za-z0-9+/]{20,28}={0,2}$/.test(u.auth.salt) || !/^[A-Za-z0-9+/]{40,48}={0,2}$/.test(u.auth.hash))) return false;
     if (u.giftsReceivedCount !== undefined && (typeof u.giftsReceivedCount !== 'number' || !Number.isInteger(u.giftsReceivedCount) || u.giftsReceivedCount < 0 || u.giftsReceivedCount > 1_000_000)) return false;
     if (u.aura !== null && u.aura !== undefined) {
-      if (!record(u.aura) || !['ember', 'flare', 'nova'].includes(u.aura.tier as string) || !['month', 'year'].includes(u.aura.cycle as string) || typeof u.aura.since !== 'number' || !Number.isFinite(u.aura.since) || typeof u.aura.renews !== 'number' || !Number.isFinite(u.aura.renews)) return false;
+      if (!record(u.aura) || !['ember', 'flare', 'nova'].includes(u.aura.tier as string) || !['month', 'year'].includes(u.aura.cycle as string) || typeof u.aura.since !== 'number' || !Number.isFinite(u.aura.since) || !(u.aura.renews === null || typeof u.aura.renews === 'number' && Number.isFinite(u.aura.renews))) return false;
     }
   }
 

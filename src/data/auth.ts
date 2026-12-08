@@ -45,6 +45,7 @@ function mapAuthError(error: { message?: string; code?: string; status?: number 
   if (error.status === 429 || lower.includes('over_email_send_rate_limit') || lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('429')) return new AppError('err.rateLimit');
   if (lower.includes('invalid login credentials')) return new AppError('err.signIn');
   if (lower.includes('email not confirmed') || lower.includes('email_not_confirmed')) return new AppError('err.emailUnconfirmed');
+  console.error('Authentication request failed', { code: error.code, status: error.status, message: error.message });
   return new AppError('err.backendUnavailable');
 }
 

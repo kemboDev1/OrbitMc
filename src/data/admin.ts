@@ -1,7 +1,7 @@
 import { db } from './db';
 import { AppError } from './errors';
 import { saveCosmetics } from './cosmetics';
-import { adminRemoteDeleteUser, adminRemoteGiftListing, adminRemoteGrantSparks, adminRemoteSetHubLocked, adminRemoteSetListingActive, adminRemoteSetRole } from './cloud';
+import { adminRemoteDeleteUser, adminRemoteGiftListing, adminRemoteGrantAura, adminRemoteGrantSparks, adminRemoteSetHubLocked, adminRemoteSetListingActive, adminRemoteSetRole } from './cloud';
 import type { AuraTier, DB, ID, Listing, User } from './types';
 
 export function isAdminUser(user?: User | null): boolean {
@@ -23,19 +23,28 @@ export function toggleSelfAdminPreview(userId: ID): boolean {
   return next;
 }
 
-export function adminGrantAura(actorId: ID, targetUserId: ID, tier: AuraTier | null): void {
+export async function adminGrantAura(actorId: ID, targetUserId: ID, tier: AuraTier | null, expiresAt?: number | null): Promise<void> {
+  const state = db.get();
+  const actor = state.users[actorId];
+  const target = state.users[targetUserId];
+  if (!isAdminUser(actor) || !target) throw new AppError('err.notMember');
+  const now = Date.now();
+  const expiration = tier === null ? null : expiresAt === undefined ? now + 30 * 86_400_000 : expiresAt;
+  if (expiration !== null && (!Number.isFinite(expiration) || expiration <= now)) throw new AppError('err.badText');
+  if (actor.serverBacked && target.serverBacked) {
+    await adminRemoteGrantAura(targetUserId, tier, expiration);
+  }
   db.transaction((d) => {
-    const actor = d.users[actorId];
     const target = d.users[targetUserId];
-    if (!isAdminUser(actor) || !target) throw new AppError('err.notMember');
+    if (!target) throw new AppError('err.notMember');
     if (tier === null) {
       target.aura = null;
     } else {
       target.aura = {
         tier,
         cycle: 'month',
-        since: Date.now(),
-        renews: Date.now() + 30 * 86_400_000,
+        since: now,
+        renews: expiration,
       };
     }
     saveCosmetics(targetUserId, { aura: target.aura });
@@ -209,7 +218,7 @@ export function adminDeleteHub(actorId: ID, hubId: ID): void {
 export function getWorkspaceStats(data: DB) {
   const users = Object.values(data.users).filter((u) => u.id !== 'orbit-studio' && !u.bot);
   const onlineUsers = users.filter((u) => u.presence === 'online').length;
-  const auraUsers = users.filter((u) => !!u.aura && Math.abs(u.aura.renews) > Date.now()).length;
+  const auraUsers = users.filter((u) => !!u.aura && (u.aura.renews === null || Math.abs(u.aura.renews) > Date.now())).length;
   const hubs = Object.values(data.hubs);
   const rooms = hubs.reduce((sum, h) => sum + h.rooms.length, 0);
   const messages = Object.values(data.msgs).reduce((sum, list) => sum + list.length, 0);

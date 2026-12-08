@@ -4,7 +4,6 @@ import {
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { User } from '../data/types';
-import { hasAura } from '../data/market';
 
 export interface VectorBadgeDef {
   id: string;
@@ -69,15 +68,12 @@ export function VerifiedBadge({ user, size = 14 }: { user?: User | null; size?: 
   if (!user) return null;
   const isAdmin = !!user.isAdmin || user.role === 'admin';
   const isMod = !isAdmin && user.role === 'mod';
-  const isMax = hasAura(user.id) && user.aura?.tier === 'nova';
-  if (!isAdmin && !isMod && !isMax) return null;
+  if (!isAdmin && !isMod) return null;
 
-  const variant = isAdmin ? 'admin' : isMod ? 'mod' : 'max';
+  const variant = isAdmin ? 'admin' : 'mod';
   const tip = isAdmin
     ? 'Verified Admin — Platform administrator & security operator'
-    : isMod
-      ? 'Verified Moderator — Community & Hub safety moderator'
-      : 'Verified Orbit+ Max — Exclusive Nova tier member';
+    : 'Verified Moderator — Community & Hub safety moderator';
 
   return (
     <span className={`vbadge-verified vbadge-${variant}`} title={tip} data-tip={tip} aria-label={tip}>

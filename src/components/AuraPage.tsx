@@ -40,7 +40,8 @@ export function AuraPage({ user }: { user: User }) {
   const sub = activeSub ?? user.aura;
   const active = hasAura(user.id);
   const ended = !!user.aura && !active;
-  const renewalOff = active && !!sub && sub.renews < 0;
+  const renewalOff = active && !!sub && sub.renews !== null && sub.renews < 0;
+  const neverExpires = active && sub?.renews === null;
   const tier = sub?.tier;
   const plan = tier ? AURA[tier] : null;
   const studioHref = `${STUDIO_URL}?tier=${activeSub?.tier ?? 'none'}&user=${encodeURIComponent(user.username)}`;
@@ -110,11 +111,11 @@ export function AuraPage({ user }: { user: User }) {
       <div className="current-plan-copy">
         <span className="eyebrow">{t('currentPlan')}</span>
         <strong>{t(tier === 'ember' ? 'auraEmber' : tier === 'flare' ? 'auraFlare' : 'auraNova')} · {fmtMoney(plan?.[sub.cycle] ?? 0, lang)} / {sub.cycle === 'month' ? t('cycleMonth').toLowerCase() : t('cycleYear').toLowerCase()}</strong>
-        <small>{active && renewalOff ? t('endsOn', { date: fmtDate(Math.abs(sub.renews), lang) }) : active ? t('renewsOn', { date: fmtDate(Math.abs(sub.renews), lang) }) : t('authExpired')}</small>
-        {active && <small className="plan-countdown" aria-live="off">{t('creditCountdown', countdownValues(clockNow, Math.abs(sub.renews)))}</small>}
+        <small>{neverExpires ? t('noExpiry') : active && renewalOff ? t('endsOn', { date: fmtDate(Math.abs(sub!.renews!), lang) }) : active ? t('renewsOn', { date: fmtDate(Math.abs(sub!.renews!), lang) }) : t('authExpired')}</small>
+        {active && sub && sub.renews !== null && <small className="plan-countdown" aria-live="off">{t('creditCountdown', countdownValues(clockNow, Math.abs(sub.renews)))}</small>}
       </div>
       <span className={`plan-state ${active ? 'state-live' : 'state-off'}`}><i />{active ? t('online') : t('offline')}</span>
-      {active && !renewalOff && <button className="btn btn-outline btn-small" onClick={() => setCancelOpen(true)}>{t('cancelPlan')}</button>}
+      {active && sub && sub.renews !== null && !renewalOff && <button className="btn btn-outline btn-small" onClick={() => setCancelOpen(true)}>{t('cancelPlan')}</button>}
       {active && renewalOff && <button className="btn btn-outline btn-small" onClick={() => { subscribeAura(user.id, sub!.tier, sub!.cycle); tell(t('subscriptionThanks'), 'good'); }}>{t('resumePlan')}</button>}
       {ended && <button className="btn btn-primary btn-small" onClick={() => setSelectPlan(sub.tier)}>{t('changePlan')}</button>}
     </section>}
@@ -265,7 +266,7 @@ export function AuraPage({ user }: { user: User }) {
         </div>
       )}
     </Modal>
-    <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title={t('cancelConfirm')} subtitle={t('cancelSub', { date: sub ? fmtDate(Math.abs(sub.renews), lang) : '' })} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setCancelOpen(false)}>{t('cancel')}</button><button className="btn btn-danger" onClick={stop}>{t('cancelPlan')}</button></div></Modal>
+    <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title={t('cancelConfirm')} subtitle={t('cancelSub', { date: sub?.renews !== null && sub ? fmtDate(Math.abs(sub.renews), lang) : '' })} size="sm"><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setCancelOpen(false)}>{t('cancel')}</button><button className="btn btn-danger" onClick={stop}>{t('cancelPlan')}</button></div></Modal>
   </div>;
 }
 

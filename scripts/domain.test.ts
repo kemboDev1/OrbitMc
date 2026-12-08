@@ -56,6 +56,8 @@ test('local profile previews, chats, rooms, bazaar and backups keep working', as
 
   const dm = startDM(user.id, user.id);
   const message = await sendMessage({ channel: dm, userId: user.id, text: 'Hello, little corner.' });
+  const vectorMessage = await sendMessage({ channel: dm, userId: user.id, text: '', sticker: 'badge:rocket' });
+  assert.equal(vectorMessage.sticker, 'badge:rocket', 'vector stickers can be sent as standalone chat messages');
   await editMessage(dm, message.id, user.id, 'A revised hello.');
   await addReaction(dm, message.id, user.id, '✨');
   await pinMessage(dm, message.id, user.id);
@@ -64,6 +66,7 @@ test('local profile previews, chats, rooms, bazaar and backups keep working', as
   assert.deepEqual(db.get().msgs[dm][0].reactions['✨'], [user.id]);
   assert.throws(() => sendMessage({ channel: dm, userId: user.id, text: ' '.repeat(3) }), isError('err.emptyMessage'));
   await deleteMessage(dm, message.id, user.id);
+  await deleteMessage(dm, vectorMessage.id, user.id);
   assert.equal(db.get().msgs[dm].length, 0);
 
   const hub = await makeHub({ userId: user.id, name: 'Test corner', about: 'A private place', emoji: '✳', public: false });
@@ -221,10 +224,12 @@ test('demo workspace, hub templates, polls, broadcast permissions, and admin act
   assert.equal(videoMsg.videoRound, true, 'round video messages keep their display mode');
   assert.equal(videoMsg.video, 'data:video/mp4;base64,AAAA');
 
-  adminGrantAura(demo.id, member.id, 'nova');
+  await adminGrantAura(demo.id, member.id, 'nova', null);
   assert.equal(hasAura(member.id), true);
+  assert.equal(db.get().users[member.id].aura?.renews, null, 'admin-granted subscriptions can have no expiry');
+  assert.equal(await claimDaily(member.id), 1200, 'non-expiring Nova subscriptions retain their full daily credit reward');
   await adminAdjustSparks(demo.id, member.id, 1250);
-  assert.equal(db.get().users[member.id].sparks, 1550);
+  assert.equal(db.get().users[member.id].sparks, 2750);
   adminToggleSuspended(demo.id, member.id);
   assert.equal(canPostInChannel(generalRoom.id, member.id), false, 'suspended users cannot post');
   kickHubMember(teamHub.id, demo.id, member.id);

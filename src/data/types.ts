@@ -8,7 +8,7 @@ export interface AuraSub {
   tier: AuraTier;
   cycle: 'month' | 'year';
   since: number;
-  renews: number;
+  renews: number | null;
 }
 
 export interface CreditTransaction {

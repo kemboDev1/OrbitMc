@@ -1,5 +1,5 @@
 import { Award, Palette, Sparkles, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AuraTier, DB, Hub, User } from '../data/types';
 import {
   adminAdjustSparks,
@@ -27,6 +27,56 @@ import { tell } from './Toast';
 import { VerifiedBadge } from './VectorAssets';
 
 type AdminTab = 'overview' | 'users' | 'hubs' | 'shop' | 'system';
+
+function dateTimeLocal(value: number): string {
+  const localTime = new Date(value - new Date(value).getTimezoneOffset() * 60_000);
+  return localTime.toISOString().slice(0, 16);
+}
+
+function AdminAuraControl({ actorId, target }: { actorId: string; target: User }) {
+  const { t } = useI18n();
+  const [tier, setTier] = useState<AuraTier | ''>(target.aura?.tier ?? '');
+  const [expiresAt, setExpiresAt] = useState(() => dateTimeLocal(target.aura?.renews ? Math.abs(target.aura.renews) : Date.now() + 30 * 86_400_000));
+  const [noExpiry, setNoExpiry] = useState(target.aura?.tier != null && target.aura.renews === null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setTier(target.aura?.tier ?? '');
+    setExpiresAt(dateTimeLocal(target.aura?.renews ? Math.abs(target.aura.renews) : Date.now() + 30 * 86_400_000));
+    setNoExpiry(target.aura?.tier != null && target.aura.renews === null);
+  }, [target.aura?.tier, target.aura?.renews]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const expiry = tier && !noExpiry ? new Date(expiresAt).getTime() : null;
+    if (expiry !== null && (!Number.isFinite(expiry) || expiry <= Date.now())) {
+      tell(t('adminExpiryFuture'), 'bad');
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminGrantAura(actorId, target.id, tier || null, expiry);
+      tell(t('adminPlanUpdated'), 'good');
+    } catch (error) {
+      tell(error instanceof AppError ? t(error.key) : t('err.generic'), 'bad');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <form className="admin-aura-controls" onSubmit={(event) => void save(event)}>
+    <select className="sort-select" aria-label={t('adminGrantPlan')} value={tier} onChange={(event) => setTier(event.target.value as AuraTier | '')}>
+      <option value="">{t('auraFree')}</option>
+      <option value="ember">{t('auraEmber')}</option>
+      <option value="flare">{t('auraFlare')}</option>
+      <option value="nova">{t('auraNova')}</option>
+    </select>
+    <input className="field-input admin-expiry-input" aria-label={t('adminPlanExpiry')} type="datetime-local" value={expiresAt} min={dateTimeLocal(Date.now() + 60_000)} disabled={!tier || noExpiry} onChange={(event) => setExpiresAt(event.target.value)} />
+    <label className="admin-no-expiry"><input type="checkbox" checked={noExpiry} disabled={!tier} onChange={(event) => setNoExpiry(event.target.checked)} />{t('noExpiry')}</label>
+    <button className="btn btn-outline btn-small" type="submit" disabled={busy}>{busy ? t('loading') : t('save')}</button>
+  </form>;
+}
 
 export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenHub: (hub: Hub) => void }) {
   const { t, lang } = useI18n();
@@ -162,21 +212,7 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
               </div>
             </div>
             <div className="admin-row-actions">
-              <select
-                className="sort-select"
-                aria-label={t('adminGrantPlan')}
-                value={activeAura ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value as AuraTier | '';
-                  adminGrantAura(user.id, u.id, val === '' ? null : val);
-                  tell(t('presenceUpdated'), 'good');
-                }}
-              >
-                <option value="">{t('auraFree')}</option>
-                <option value="ember">{t('auraEmber')}</option>
-                <option value="flare">{t('auraFlare')}</option>
-                <option value="nova">{t('auraNova')}</option>
-              </select>
+              <AdminAuraControl actorId={user.id} target={u} />
               <div className="admin-spark-grant">
                 <input
                   type="number"
