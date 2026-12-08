@@ -159,8 +159,20 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
       const listingAbout = lang === 'uz' ? l.aboutUz ?? l.about : lang === 'ru' ? l.aboutRu ?? l.about : l.about;
       const isOwned = user.inventory.includes(l.id) || l.sellerId === user.id;
       const isInUse = user.theme === l.id || user.frame === l.id || user.stickerPack === l.id || user.badge === l.id;
-      return <article className="product-card" key={l.id} style={{ '--product-order': index } as React.CSSProperties}>
-        <button className={`product-art art-${l.kind} art-${l.id.replace(/[^a-z0-9]/gi, '-')}`} style={{ '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? (l.kind === 'stickers' ? '#252236' : '#f1ded6') } as React.CSSProperties} onClick={() => isOwned ? useItem(l) : buy(l)} aria-label={`${listingName}, ${l.price} ${t('sparks')}`}>
+      return <article className="product-card" key={l.id} style={{
+        '--product-order': index,
+        '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? (l.kind === 'stickers' ? '#252236' : '#f1ded6'),
+      } as React.CSSProperties}>
+        {(l.featured || l.auraOnly || isOwned) && (
+          <div className="product-card-flags">
+            <div className="product-card-flag-group">
+              {l.featured && <span className="product-featured-tag"><Icon name="spark" size={10} /> {t('featuredBadge')}</span>}
+              {l.auraOnly && <span className="product-aura-tag"><Icon name="spark" size={11} /> ORBIT+</span>}
+            </div>
+            {isOwned && <span className="product-owned"><Icon name={isInUse ? 'check' : 'spark'} size={12} />{isInUse ? t('equipped') : t('bag')}</span>}
+          </div>
+        )}
+        <button className={`product-art art-${l.kind} art-${l.id.replace(/[^a-z0-9]/gi, '-')}`} onClick={() => isOwned ? useItem(l) : buy(l)} aria-label={`${listingName}, ${l.price} ${t('sparks')}`}>
           {l.kind === 'stickers' ? (
             <div className="sticker-preview vector-pack-preview">
               {l.stickers?.slice(0, 6).map((x, i) => <span className={`sticker-pos sticker-pos-${i + 1}`} key={`${x}${i}`}><VectorBadge id={x} size="md" /></span>)}
@@ -180,9 +192,6 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
               <span className="frame-face-clean" style={{ backgroundImage: user.avatar ? `url(${user.avatar})` : undefined }}>{user.avatar ? '' : user.name.slice(0, 1).toUpperCase()}</span>
             </div>
           )}
-          {l.featured && <span className="product-featured-tag"><Icon name="spark" size={10} /> {t('featuredBadge')}</span>}
-          {l.auraOnly && <span className="product-aura-tag"><Icon name="spark" size={11} /> ORBIT+</span>}
-          {isOwned && <span className="product-owned"><Icon name={isInUse ? 'check' : 'spark'} size={12} />{isInUse ? t('equipped') : t('bag')}</span>}
         </button>
         <div className="product-meta">
           <div className="product-title-line"><h3 title={listingName}>{listingName}</h3><span className="product-price"><Icon name="spark" size={13} />{l.price}</span></div>
