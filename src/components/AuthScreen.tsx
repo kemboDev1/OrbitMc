@@ -126,7 +126,7 @@ export function AuthScreen({ onDone, onCancel, initial = 'signin' }: { onDone: (
             <div className="auth-mobile-brand"><BrandMark /><span>ORBITMC</span></div>
             <div className="auth-locale">
               {onCancel && <button type="button" className="lang-chip auth-back" onClick={onCancel}><Icon name="back" size={13} /> {t('backToApp')}</button>}
-              <LanguageSelect variant="pill" />
+              <LanguageSelect variant="pill" compact />
             </div>
           </div>
 

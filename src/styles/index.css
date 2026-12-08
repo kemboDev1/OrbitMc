@@ -1963,3 +1963,53 @@ button, a { transition-duration: .18s; }
   .landing-hero h1 { font-size: clamp(30px, 9.4vw, 36px); }
   .landing-features, .landing-aura-section, .landing-install-section, .landing-footer { width: calc(100% - 28px); }
 }
+
+.composer-attach-menu > .composer-attach-poll { display: none; }
+
+@media (max-width: 560px) {
+  .auth-shell { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .auth-panel { min-width: 0; padding-right: clamp(16px, 6vw, 23px); padding-left: clamp(16px, 6vw, 23px); }
+  .auth-top-bar { min-width: 0; align-items: stretch; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .auth-mobile-brand { margin: 0; color: var(--ink); }
+  .auth-locale { width: 100%; min-width: 0; justify-content: space-between; gap: 8px; margin: 0; }
+  .auth-back {
+    display: inline-flex;
+    min-width: 0;
+    max-width: calc(100% - 88px);
+    min-height: 44px;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    margin-right: 0;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+    font: 600 12px var(--font-sans);
+    white-space: nowrap;
+  }
+  .auth-back svg { flex: 0 0 auto; }
+  .auth-locale .lang-select-compact {
+    position: relative;
+    display: inline-flex;
+    width: 84px;
+    height: 44px;
+    min-height: 44px;
+    flex: 0 0 84px;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .auth-locale .lang-select-compact-code { display: inline-flex; color: var(--ink); font-size: 11px; font-weight: 700; }
+  .auth-locale .lang-select-compact-chevron { display: block; flex: 0 0 auto; }
+  .auth-locale .lang-select-native-compact { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .auth-form-wrap, .auth-form, .auth-form .field-label { min-width: 0; }
+  .auth-form-wrap { width: 100%; }
+  .auth-two-col { grid-template-columns: minmax(0, 1fr); }
+  .auth-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auth-switch button { min-width: 0; }
+  .auth-intro, .auth-demo-caption { max-width: 100%; overflow-wrap: anywhere; }
+  .composer-poll-btn { display: none; }
+  .composer-attach-menu > .composer-attach-poll { display: flex; }
+  .composer-box textarea { min-width: 0; }
+}

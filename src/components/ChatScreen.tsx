@@ -777,6 +777,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
             <button type="button" onClick={() => { setAttachOpen(false); videoRef.current?.click(); }}><Camera size={16} /><span>{t('attachVideo')}</span></button>
             <button type="button" onClick={() => void startRoundVideo()}><Video size={16} /><span>{t('roundVideo')}</span></button>
             <button type="button" onClick={() => { setAttachOpen(false); setYoutubeOpen(true); }}><Icon name="link" size={16} /><span>{t('youtubeAttach')}</span></button>
+            <button type="button" className="composer-attach-poll" onClick={() => { setAttachOpen(false); setEmojiOpen(false); setPollOpen(true); }}><Icon name="barChart" size={16} /><span>{t('createPoll')}</span></button>
             <span className="composer-format-heading">{t('messageFormatTitle')}</span>
             <div className="composer-attach-fmt">
               <button type="button" title={t('formatBold')} onClick={() => { setAttachOpen(false); wrapSelection('**', '**'); }}><b>B</b></button>
