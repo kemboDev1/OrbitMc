@@ -564,16 +564,32 @@ export async function fetchProfile(userId: string): Promise<User> {
 
 export async function syncRemoteWorkspace(userId: string): Promise<void> {
   const client = requireSupabase();
-  const [profilesResult, messagesResult, blocksResult] = await Promise.all([
-    client.from('profiles').select('*').order('username'),
-    client.from('direct_messages')
-      .select('*')
-      .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
-      .order('created_at', { ascending: false })
-      .limit(2000),
-    client.from('user_blocks').select('blocked_id').eq('blocker_id', userId),
-  ]);
-  if (profilesResult.error || messagesResult.error || blocksResult.error && !blockTableMissing(blocksResult.error)) throw new AppError('err.backendUnavailable');
+  let profilesResult;
+  let messagesResult;
+  let blocksResult;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    [profilesResult, messagesResult, blocksResult] = await Promise.all([
+      client.from('profiles').select('*').order('username'),
+      client.from('direct_messages')
+        .select('*')
+        .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
+        .order('created_at', { ascending: false })
+        .limit(2000),
+      client.from('user_blocks').select('blocked_id').eq('blocker_id', userId),
+    ]);
+    const failures: { error: { code?: string; message?: string }; status: number }[] = [];
+    if (profilesResult.error) failures.push({ error: profilesResult.error, status: profilesResult.status });
+    if (messagesResult.error) failures.push({ error: messagesResult.error, status: messagesResult.status });
+    if (blocksResult.error && !blockTableMissing(blocksResult.error)) failures.push({ error: blocksResult.error, status: blocksResult.status });
+    if (!failures.length) break;
+    const transient = failures.some(({ error, status }) => status === 0 || status >= 500 || /fetch|network|timeout/i.test(error.message ?? ''));
+    if (!transient || attempt === 2) {
+      console.error('Workspace sync failed', failures.map(({ error, status }) => ({ code: error.code, status, message: error.message })));
+      throw new AppError('err.backendUnavailable');
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 300 * (attempt + 1)));
+  }
+  if (!profilesResult || !messagesResult || !blocksResult) throw new AppError('err.backendUnavailable');
 
   const remoteUsers = (profilesResult.data as ProfileRow[]).map((row) => toUser(row, db.get().users[row.id]));
   const dedupedRemote = new Map<string, User>();
