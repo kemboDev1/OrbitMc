@@ -1219,9 +1219,9 @@ button, a { transition-duration: .18s; }
 .banner-badge-orbit { position: absolute; width: 184px; height: 184px; border: 1px solid #cdd7f0; border-radius: 50%; }
 .banner-badge-glow { background: #dfe5fa; opacity: .65; }
 .banner-badge-dot-one { background: #5a66e8; }.banner-badge-dot-two { background: #f39b62; }
-.product-actions { display: grid; grid-template-columns: repeat(4, minmax(28px, 36px)); justify-content: start; gap: 6px; }
-.product-actions > .btn:first-child { grid-column: 1 / -1; min-width: 0; width: 100%; justify-content: center; }
-.product-actions > .icon-btn { width: 36px; min-width: 36px; height: 36px; flex: 0 0 36px; padding: 0; }
+.product-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.product-actions > .btn:first-child { flex: 1 1 72px; min-width: 72px; width: auto; justify-content: center; overflow: hidden; padding-inline: 5px; white-space: nowrap; }
+.product-actions > .icon-btn { width: 30px; min-width: 30px; height: 30px; flex: 0 0 30px; padding: 0; }
 .wallet-history-trigger { border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; }
 .wallet-history-trigger:hover small { color: var(--accent); }
 .remove-listing-confirm { display: grid; justify-items: start; gap: 8px; padding: 5px 0 14px; }
@@ -1236,9 +1236,9 @@ button, a { transition-duration: .18s; }
 .composer-more-btn { display: grid; }
 .composer-attach-menu { scrollbar-width: thin; }
 @media (max-width: 520px) {
-  .product-actions { grid-template-columns: repeat(4, 31px); gap: 4px; }
-  .product-actions > .icon-btn { width: 31px; min-width: 31px; height: 31px; flex-basis: 31px; }
-  .product-actions .btn { min-width: 0; padding-inline: 5px; }
+  .product-actions { gap: 4px; }
+  .product-actions > .icon-btn { width: 28px; min-width: 28px; height: 28px; flex-basis: 28px; }
+  .product-actions > .btn:first-child { min-width: 70px; flex-basis: 70px; font-size: 8px; }
   .credit-history-row { grid-template-columns: 60px minmax(0,1fr); gap: 8px; }
   .credit-history-device { grid-column: 2; text-align: left; }
 }
