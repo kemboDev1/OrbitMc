@@ -42,6 +42,8 @@ export const LIMITS = {
   pbkdf2: 600_000,
 };
 
+export const CHAT_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+
 export const TIERS: AuraTier[] = ['ember', 'flare', 'nova'];
 
 export const AURA: Record<AuraTier, {

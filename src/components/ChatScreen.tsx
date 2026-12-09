@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BellOff, Camera, Clock, Crown, Mic, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pause, Play, Smile, Sparkles, Square, Trash2, Video } from 'lucide-react';
+import { BellOff, Camera, Clock, Crown, Mic, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pause, Play, Smile, Sparkles, Square, Trash2, Video, X } from 'lucide-react';
 import type { DB, Message, User } from '../data/types';
 import { addReaction, canDeleteMessageForEveryone, canPostInChannel, deleteMessage, editMessage, loadOlderMessages, parseDM, pinMessage, sendMessage, setUserBlocked, startDM, updateRead, votePoll } from '../data/chat';
 import { addRoom, leaveHub } from '../data/hubs';
@@ -19,11 +19,24 @@ import { Modal } from './Modal';
 import { ProfileExplorerContent } from './ProfileExplorer';
 import { tell, tellUndo } from './Toast';
 import { AppError } from '../data/errors';
-import { AURA, LIMITS } from '../config';
+import { AURA, CHAT_VIDEO_MAX_BYTES, LIMITS } from '../config';
 import { clearHistory, deleteConversation, getMuteUntil, hiddenBefore, hideMessage, isMessageHidden, restoreHistory, setCustomNickname, setMutedFor, useChatControls } from '../data/chatControls';
 import { HubSymbol, VECTOR_BADGES, VectorBadge, VerifiedBadge } from './VectorAssets';
 
 const quickEmoji = ['😀', '😂', '🥹', '😍', '😎', '🥳', '🤔', '😭', '🫶', '❤️', '🧡', '💛', '💚', '💙', '💜', '🤍', '🔥', '✨', '⭐', '🎉', '👏', '🙌', '🤝', '👍', '👀', '💯', '🌷', '☀️', '🌙', '☕', '🍰', '🎓', '💻', '🎨', '🚀', '🏆'];
+
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new AppError('err.generic'));
+    reader.onerror = () => reject(new AppError('err.generic'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError';
+}
 
 function AudioBubble({ src }: { src: string }) {
   const ref = useRef<HTMLAudioElement>(null);
@@ -128,7 +141,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const [roundVideoRecording, setRoundVideoRecording] = useState(false);
   const [roundVideoSecs, setRoundVideoSecs] = useState(0);
   const [videoBusy, setVideoBusy] = useState(false);
-  const [pendingUpload, setPendingUpload] = useState<{ kind: 'image' | 'video' | 'round' | 'voice'; preview?: string } | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<{ kind: 'image' | 'video' | 'round' | 'voice'; preview?: string; progress: number | null } | null>(null);
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState('');
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -154,6 +167,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const editRef = useRef<HTMLInputElement>(null);
   const messageMenuAnchorRef = useRef<HTMLButtonElement | null>(null);
   const messageMenuHeightRef = useRef(0);
+  const uploadAbortRef = useRef<AbortController | null>(null);
 
   const dm = channel ? parseDM(channel) : null;
   const otherId = dm?.find((id) => id !== user.id) ?? user.id;
@@ -199,6 +213,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   }, [composer]);
 
   useEffect(() => () => {
+    uploadAbortRef.current?.abort();
     recordCancelRef.current = true;
     if (recorderRef.current?.state !== 'inactive') recorderRef.current?.stop();
     roundVideoCancelRef.current = true;
@@ -328,7 +343,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   };
 
   const startVoice = async () => {
-    if (recording || !channel || blockedConversation || !canPost) return;
+    if (recording || pendingUpload || !channel || blockedConversation || !canPost) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       tell(t('err.micUnavailable'), 'bad');
       return;
@@ -359,36 +374,35 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
         const rawType = (recorder.mimeType || mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
         const safeType = rawType === 'audio/x-m4a' || rawType === 'audio/aac' ? 'audio/mp4' : rawType;
         const blob = new Blob(audioChunksRef.current, { type: safeType });
-        setPendingUpload({ kind: 'voice' });
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const rawUrl = typeof reader.result === 'string' ? reader.result : '';
-          const fallbackDataUrl = rawUrl
-            .replace(/^data:audio\/(?:x-m4a|aac)/i, 'data:audio/mp4')
-            .replace(/^(data:audio\/[a-z0-9.+-]+)(?:;[^;]+)?;base64,/i, '$1;base64,');
-          if (!fallbackDataUrl || (!user.serverBacked && fallbackDataUrl.length > LIMITS.audioChars)) {
-            tell(t('err.voiceTooBig'), 'bad');
-            setPendingUpload(null);
-            return;
+        const controller = new AbortController();
+        uploadAbortRef.current = controller;
+        setPendingUpload({ kind: 'voice', progress: null });
+        const ext = safeType.includes('mp4') ? 'm4a' : safeType.includes('ogg') ? 'ogg' : safeType.includes('mpeg') ? 'mp3' : 'webm';
+        void (async () => {
+          let fallbackDataUrl: string | undefined;
+          if (!user.serverBacked) {
+            fallbackDataUrl = (await readBlobAsDataUrl(blob))
+              .replace(/^data:audio\/(?:x-m4a|aac)/i, 'data:audio/mp4')
+              .replace(/^(data:audio\/[a-z0-9.+-]+)(?:;[^;]+)?;base64,/i, '$1;base64,');
+            if (fallbackDataUrl.length > LIMITS.audioChars) throw new AppError('err.voiceTooBig');
           }
-          const ext = safeType.includes('mp4') ? 'm4a' : safeType.includes('ogg') ? 'ogg' : safeType.includes('mpeg') ? 'mp3' : 'webm';
-          void uploadMediaBlob({
-            userId: user.id,
-            folder: 'voice',
-            blob,
-            ext,
-            serverBacked: user.serverBacked,
-            fallbackDataUrl: fallbackDataUrl.length <= LIMITS.audioChars ? fallbackDataUrl : undefined,
-          })
-            .then((audioUrl) => sendMessage({ channel, userId: user.id, text: '', audio: audioUrl, reply }))
-            .then(() => { setReply(undefined); if (pref.sound) chime(); })
-            .catch(report)
-            .finally(() => setPendingUpload(null));
-        };
-        reader.readAsDataURL(blob);
+          const audioUrl = await uploadMediaBlob({
+            userId: user.id, folder: 'voice', blob, ext, serverBacked: user.serverBacked, fallbackDataUrl,
+            signal: controller.signal,
+            onProgress: (progress) => setPendingUpload((current) => current ? { ...current, progress } : current),
+          });
+          await sendMessage({ channel, userId: user.id, text: '', audio: audioUrl, reply });
+          setReply(undefined);
+          if (pref.sound) chime();
+        })()
+          .catch((error: unknown) => { if (!isAbortError(error)) report(error); })
+          .finally(() => {
+            if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
+            setPendingUpload(null);
+          });
       };
       recorderRef.current = recorder;
-      recorder.start(1000);
+      recorder.start();
       setAttachOpen(false);
       setEmojiOpen(false);
       setRecording(true);
@@ -441,9 +455,11 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const attachPicture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !channel || blockedConversation || !canPost) return;
+    if (!file || pendingUpload || !channel || blockedConversation || !canPost) return;
     const preview = URL.createObjectURL(file);
-    setPendingUpload({ kind: 'image', preview });
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    setPendingUpload({ kind: 'image', preview, progress: null });
     setImageBusy(true);
     try {
       const aura = getAura(user);
@@ -456,11 +472,14 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
         maxChars: max,
         preserveGif: true,
         serverBacked: user.serverBacked,
+        signal: controller.signal,
+        onProgress: (progress) => setPendingUpload((current) => current ? { ...current, progress } : current),
       });
       await sendMessage({ channel, userId: user.id, text: composer.trim(), image, reply });
       setComposer(''); setReply(undefined);
-    } catch (err) { report(err); }
+    } catch (err) { if (!isAbortError(err)) report(err); }
     finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
       setPendingUpload(null);
       URL.revokeObjectURL(preview);
       setImageBusy(false);
@@ -470,30 +489,32 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const attachVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !channel || blockedConversation || !canPost) return;
+    if (!file || pendingUpload || !channel || blockedConversation || !canPost) return;
     const localDataUrlSize = Math.ceil(file.size / 3) * 4 + 64;
     const localStateSize = user.serverBacked ? 0 : JSON.stringify(data).length;
-    if (!file.type.startsWith('video/') || (user.serverBacked ? file.size > 25 * 1024 * 1024 : localStateSize + localDataUrlSize > 1_700_000)) {
+    if (!file.type.startsWith('video/') || (user.serverBacked ? file.size > CHAT_VIDEO_MAX_BYTES : localStateSize + localDataUrlSize > 1_700_000)) {
       tell(user.serverBacked ? t('err.videoTooBig') : t('err.videoLocalTooBig'), 'bad');
       return;
     }
     const preview = URL.createObjectURL(file);
-    setPendingUpload({ kind: 'video', preview });
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    setPendingUpload({ kind: 'video', preview, progress: null });
     setVideoBusy(true);
     try {
-      const reader = new FileReader();
-      const fallbackDataUrl = await new Promise<string>((resolve, reject) => {
-        reader.onloadend = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new AppError('err.generic'));
-        reader.onerror = () => reject(new AppError('err.generic'));
-        reader.readAsDataURL(file);
-      });
+      const fallbackDataUrl = user.serverBacked ? undefined : await readBlobAsDataUrl(file);
       const ext = file.name.split('.').pop()?.toLowerCase() || file.type.split('/')[1] || 'video';
-      const video = await uploadMediaBlob({ userId: user.id, folder: 'chat', blob: file, ext, serverBacked: user.serverBacked, fallbackDataUrl });
+      const video = await uploadMediaBlob({
+        userId: user.id, folder: 'chat', blob: file, ext, serverBacked: user.serverBacked, fallbackDataUrl,
+        signal: controller.signal,
+        onProgress: (progress) => setPendingUpload((current) => current ? { ...current, progress } : current),
+      });
       await sendMessage({ channel, userId: user.id, text: composer.trim(), video, reply });
       setComposer(''); setReply(undefined); setAttachOpen(false);
       if (pref.sound) chime();
-    } catch (err) { report(err); }
+    } catch (err) { if (!isAbortError(err)) report(err); }
     finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
       setPendingUpload(null);
       URL.revokeObjectURL(preview);
       setVideoBusy(false);
@@ -501,7 +522,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   };
 
   const startRoundVideo = async () => {
-    if (roundVideoRecording || !channel || blockedConversation || !canPost) return;
+    if (roundVideoRecording || pendingUpload || !channel || blockedConversation || !canPost) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { tell(t('err.videoUnavailable'), 'bad'); return; }
     let captureStream: MediaStream | null = null;
     try {
@@ -524,29 +545,35 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
         if (roundVideoCancelRef.current || !roundVideoChunksRef.current.length) return;
         const type = (recorder.mimeType || mimeType || 'video/webm').split(';')[0];
         const blob = new Blob(roundVideoChunksRef.current, { type });
-        if (blob.size > (user.serverBacked ? 25 * 1024 * 1024 : Math.max(0, Math.floor((1_700_000 - JSON.stringify(data).length) * 0.75)))) {
+        if (blob.size > (user.serverBacked ? CHAT_VIDEO_MAX_BYTES : Math.max(0, Math.floor((1_700_000 - JSON.stringify(data).length) * 0.75)))) {
           tell(user.serverBacked ? t('err.videoTooBig') : t('err.videoLocalTooBig'), 'bad');
           return;
         }
         const ext = type === 'video/mp4' ? 'mp4' : 'webm';
         const preview = URL.createObjectURL(blob);
-        setPendingUpload({ kind: 'round', preview });
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const fallbackDataUrl = typeof reader.result === 'string' ? reader.result : undefined;
-          void uploadMediaBlob({ userId: user.id, folder: 'chat', blob, ext, serverBacked: user.serverBacked, fallbackDataUrl })
-            .then((video) => sendMessage({ channel, userId: user.id, text: '', video, videoRound: true, reply }))
-            .then(() => { setReply(undefined); if (pref.sound) chime(); })
-            .catch(report)
-            .finally(() => {
-              setPendingUpload(null);
-              URL.revokeObjectURL(preview);
-            });
-        };
-        reader.readAsDataURL(blob);
+        const controller = new AbortController();
+        uploadAbortRef.current = controller;
+        setPendingUpload({ kind: 'round', preview, progress: null });
+        void (async () => {
+          const fallbackDataUrl = user.serverBacked ? undefined : await readBlobAsDataUrl(blob);
+          const video = await uploadMediaBlob({
+            userId: user.id, folder: 'chat', blob, ext, serverBacked: user.serverBacked, fallbackDataUrl,
+            signal: controller.signal,
+            onProgress: (progress) => setPendingUpload((current) => current ? { ...current, progress } : current),
+          });
+          await sendMessage({ channel, userId: user.id, text: '', video, videoRound: true, reply });
+          setReply(undefined);
+          if (pref.sound) chime();
+        })()
+          .catch((error: unknown) => { if (!isAbortError(error)) report(error); })
+          .finally(() => {
+            if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
+            setPendingUpload(null);
+            URL.revokeObjectURL(preview);
+          });
       };
       roundVideoRecorderRef.current = recorder;
-      recorder.start(1000);
+      recorder.start();
       setAttachOpen(false); setEmojiOpen(false); setRoundVideoRecording(true); setRoundVideoSecs(0);
       const startedAt = Date.now();
       roundVideoTimerRef.current = window.setInterval(() => {
@@ -818,17 +845,22 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
           </article>;
         })}
         {pendingUpload && (
-          <article className="pending-upload-row mine" aria-live="polite">
-            <div className="pending-upload-bubble">
-              {pendingUpload.preview && pendingUpload.kind !== 'round'
+          <article className={`pending-upload-row mine pending-upload-${pendingUpload.kind}`} aria-live="polite">
+            <div className={`pending-upload-bubble ${pendingUpload.kind === 'voice' ? 'is-voice' : ''}`}>
+              {pendingUpload.kind === 'voice' ? <Mic size={17} aria-hidden="true" /> : pendingUpload.preview && pendingUpload.kind !== 'round'
                 ? <img src={pendingUpload.preview} alt="" />
                 : pendingUpload.preview
-                  ? <video src={pendingUpload.preview} muted playsInline />
+                  ? <video src={pendingUpload.preview} muted playsInline autoPlay loop />
                   : null}
               <div className="pending-upload-overlay">
-                <span className="pending-upload-spinner" aria-hidden="true" />
-                <span>{pendingUpload.kind === 'image' ? t('loading') : pendingUpload.kind === 'round' ? t('loading') : pendingUpload.kind === 'voice' ? t('loading') : t('loading')}</span>
+                {pendingUpload.kind !== 'voice' && <span className="pending-upload-spinner" aria-hidden="true" />}
+                <strong>{t(pendingUpload.kind === 'image' ? 'uploadingImage' : pendingUpload.kind === 'round' ? 'uploadingRoundVideo' : pendingUpload.kind === 'voice' ? 'uploadingVoice' : 'uploadingVideo')}</strong>
+                <div className={`pending-upload-progress ${pendingUpload.progress === null ? 'indeterminate' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pendingUpload.progress ?? undefined}>
+                  <span style={pendingUpload.progress === null ? undefined : { width: `${pendingUpload.progress}%` }} />
+                </div>
+                <small>{pendingUpload.progress === null ? t('preparingUpload') : `${pendingUpload.progress}%`}</small>
               </div>
+              {user.serverBacked && pendingUpload.progress !== 100 && <button className="pending-upload-cancel" type="button" aria-label={t('cancel')} title={t('cancel')} onClick={() => uploadAbortRef.current?.abort()}><X size={15} /></button>}
             </div>
           </article>
         )}

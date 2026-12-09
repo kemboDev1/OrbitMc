@@ -1,4 +1,4 @@
-import { requireSupabase } from './supabase';
+import { requireSupabase, SUPABASE_PUBLIC_KEY, SUPABASE_URL } from './supabase';
 import { AppError } from '../data/errors';
 import { uid } from './util';
 import { fileToDataUrl } from './image';
@@ -20,6 +20,47 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
+function uploadBlobWithProgress(options: {
+  url: string;
+  token: string;
+  blob: Blob;
+  signal?: AbortSignal;
+  onProgress?: (progress: number | null) => void;
+}): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const finish = (error?: Error) => {
+      options.signal?.removeEventListener('abort', abort);
+      if (error) reject(error);
+      else resolve();
+    };
+    const abort = () => xhr.abort();
+
+    if (options.signal?.aborted) {
+      finish(new DOMException('Upload cancelled', 'AbortError'));
+      return;
+    }
+
+    xhr.open('POST', options.url);
+    xhr.setRequestHeader('apikey', SUPABASE_PUBLIC_KEY);
+    xhr.setRequestHeader('Authorization', `Bearer ${options.token}`);
+    xhr.setRequestHeader('cache-control', 'max-age=31536000');
+    xhr.setRequestHeader('x-upsert', 'false');
+    if (options.blob.type) xhr.setRequestHeader('content-type', options.blob.type);
+    xhr.upload.onprogress = (event) => {
+      options.onProgress?.(event.lengthComputable ? Math.round((event.loaded / event.total) * 100) : null);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) finish();
+      else finish(new AppError('err.messageSendFailed'));
+    };
+    xhr.onerror = () => finish(new AppError('err.messageSendFailed'));
+    xhr.onabort = () => finish(new DOMException('Upload cancelled', 'AbortError'));
+    options.signal?.addEventListener('abort', abort, { once: true });
+    xhr.send(options.blob);
+  });
+}
+
 /**
  * Uploads an audio or binary Blob to Supabase Storage when authenticated on a server-backed
  * account, returning its CDN URL. Falls back cleanly to a compact Data URL for Demo accounts.
@@ -31,6 +72,8 @@ export async function uploadMediaBlob(options: {
   ext: string;
   serverBacked?: boolean;
   fallbackDataUrl?: string;
+  signal?: AbortSignal;
+  onProgress?: (progress: number | null) => void;
 }): Promise<string> {
   if (!options.serverBacked) {
     if (options.fallbackDataUrl) return options.fallbackDataUrl;
@@ -45,14 +88,21 @@ export async function uploadMediaBlob(options: {
   const client = requireSupabase();
   const cleanExt = options.ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'bin';
   const objectPath = `${options.userId}/${options.folder}/${Date.now()}_${uid(8)}.${cleanExt}`;
-  const { error } = await client.storage.from(UPLOADS_BUCKET).upload(objectPath, options.blob, {
-    contentType: options.blob.type || undefined,
-    cacheControl: '31536000',
-    upsert: false,
-  });
-  if (error) {
-    // Graceful fallback if storage quota/network fails for smaller attachments
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
+  if (sessionError || !sessionData.session?.access_token) throw new AppError('err.messageSendFailed');
+  const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+  try {
+    await uploadBlobWithProgress({
+      url: `${SUPABASE_URL}/storage/v1/object/${UPLOADS_BUCKET}/${encodedPath}`,
+      token: sessionData.session.access_token,
+      blob: options.blob,
+      signal: options.signal,
+      onProgress: options.onProgress,
+    });
+  } catch (error) {
+    if (options.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error;
     if (options.fallbackDataUrl) return options.fallbackDataUrl;
+    if (error instanceof AppError) throw error;
     throw new AppError('err.messageSendFailed');
   }
   const { data } = client.storage.from(UPLOADS_BUCKET).getPublicUrl(objectPath);
@@ -72,6 +122,8 @@ export async function processAndUploadImage(options: {
   maxChars: number;
   preserveGif?: boolean;
   serverBacked?: boolean;
+  signal?: AbortSignal;
+  onProgress?: (progress: number | null) => void;
 }): Promise<string> {
   const dataUrl = await fileToDataUrl(options.file, options.maxSide, options.maxChars, options.preserveGif);
   if (!options.serverBacked) return dataUrl;
@@ -84,5 +136,7 @@ export async function processAndUploadImage(options: {
     ext,
     serverBacked: true,
     fallbackDataUrl: dataUrl,
+    signal: options.signal,
+    onProgress: options.onProgress,
   });
 }
