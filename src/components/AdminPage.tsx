@@ -1,6 +1,6 @@
-import { Award, Palette, Sparkles, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { AuraTier, DB, Hub, User } from '../data/types';
+import { Award, Check, Palette, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import type { AuraTier, DB, Hub, Listing, User } from '../data/types';
 import {
   adminAdjustSparks,
   adminDeleteUser,
@@ -24,13 +24,42 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icons';
 import { Modal } from './Modal';
 import { tell } from './Toast';
-import { VerifiedBadge } from './VectorAssets';
+import { buildGradientCss } from '../lib/gradient';
+import { VectorBadge, VerifiedBadge } from './VectorAssets';
 
 type AdminTab = 'overview' | 'users' | 'hubs' | 'shop' | 'system';
 
 function dateTimeLocal(value: number): string {
   const localTime = new Date(value - new Date(value).getTimezoneOffset() * 60_000);
   return localTime.toISOString().slice(0, 16);
+}
+
+function AdminGiftArtwork({ listing }: { listing: Listing }) {
+  if (listing.kind === 'theme') {
+    return <span className="admin-gift-art admin-gift-art-theme" style={{
+      '--gift-bg': listing.theme?.bg ?? '#202338',
+      '--gift-panel': listing.theme?.panel ?? '#30344d',
+      '--gift-raised': listing.theme?.raised ?? '#454b69',
+      '--gift-accent': listing.theme?.accent ?? '#8f7dff',
+    } as CSSProperties}><span className="admin-gift-theme-window"><i /><i /><i /><b /><em /><em /></span></span>;
+  }
+  if (listing.kind === 'frame') {
+    return <span className="admin-gift-art admin-gift-art-frame"><span style={{ '--gift-frame': buildGradientCss(listing.frame) } as CSSProperties} /></span>;
+  }
+  if (listing.kind === 'badge') {
+    return <span className="admin-gift-art admin-gift-art-badge" style={{
+      '--gift-badge-bg': listing.badge?.background ?? '#6555c7',
+      '--gift-badge-fg': listing.badge?.foreground ?? '#fff',
+      '--gift-badge-border': listing.badge?.border ?? '#b7aaff',
+    } as CSSProperties}><Award size={20} strokeWidth={1.8} /></span>;
+  }
+  if (listing.kind === 'stickers') {
+    return <span className="admin-gift-art admin-gift-art-stickers">
+      {listing.stickers?.slice(0, 3).map((sticker) => <VectorBadge key={sticker} id={sticker} size="sm" />)}
+      {!listing.stickers?.length && <Sparkles size={20} />}
+    </span>;
+  }
+  return <span className="admin-gift-art admin-gift-art-bundle"><Palette size={20} /><Sparkles size={14} /></span>;
 }
 
 function AdminAuraControl({ actorId, target }: { actorId: string; target: User }) {
@@ -110,6 +139,12 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
       .filter((l) => `${l.name} ${l.about}`.toLowerCase().includes(query.trim().toLowerCase()))
       .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || b.sales - a.sales),
     [db.listings, query],
+  );
+  const giftListings = useMemo(
+    () => Object.values(db.listings)
+      .filter((item) => !item.removed && (!user.serverBacked || (item.remote && giftTarget?.serverBacked)))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [db.listings, giftTarget?.serverBacked, user.serverBacked],
   );
 
   if (!isAdminUser(user)) {
@@ -238,7 +273,7 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
                 </button>
               </div>
               {u.id !== user.id && <>
-                <button type="button" className="btn btn-outline btn-small" onClick={() => { setGiftTarget(u); setGiftListingId(Object.values(db.listings).find((item) => !item.removed)?.id ?? ''); }}><Icon name="gift" size={14} />{t('adminGift')}</button>
+                <button type="button" className="btn btn-outline btn-small" onClick={() => { setGiftTarget(u); setGiftListingId(Object.values(db.listings).find((item) => !item.removed && (!user.serverBacked || (item.remote && u.serverBacked)))?.id ?? ''); }}><Icon name="gift" size={14} />{t('adminGift')}</button>
                 <select
                   className="sort-select"
                   aria-label="Role"
@@ -353,13 +388,23 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
 
     <Modal open={!!giftTarget} onClose={() => setGiftTarget(null)} title={t('adminGift')} subtitle={giftTarget ? `${giftTarget.name} · @${giftTarget.username}` : ''} size="sm">
       <div className="stack-form">
-        <label className="field-label">{t('adminGiftChoose')}<select className="sort-select" value={giftListingId} onChange={(e) => setGiftListingId(e.target.value)}>
-          {Object.values(db.listings).filter((item) => !item.removed && (!user.serverBacked || (item.remote && giftTarget?.serverBacked))).map((item) => <option key={item.id} value={item.id}>{item.name} · {t(item.kind)}</option>)}
-        </select></label>
+        <div className="field-label"><span>{t('adminGiftChoose')}</span>
+          {giftListings.length ? <div className="admin-gift-choices" role="group" aria-label={t('adminGiftChoose')}>
+            {giftListings.map((item) => {
+              const name = lang === 'uz' ? item.nameUz ?? item.name : lang === 'ru' ? item.nameRu ?? item.name : item.name;
+              const selected = giftListingId === item.id;
+              return <button type="button" className={`admin-gift-choice ${selected ? 'selected' : ''}`} key={item.id} onClick={() => setGiftListingId(item.id)} aria-pressed={selected}>
+                <AdminGiftArtwork listing={item} />
+                <span className="admin-gift-choice-copy"><b>{name}</b><small>{t(item.kind)}</small></span>
+                {selected && <Check size={16} aria-hidden="true" />}
+              </button>;
+            })}
+          </div> : <div className="inline-empty"><p>{t('noResults')}</p></div>}
+        </div>
         <p className="subtle-empty">{t('adminGiftHint')}</p>
         <div className="modal-actions">
           <button type="button" className="btn btn-secondary" onClick={() => setGiftTarget(null)}>{t('cancel')}</button>
-          <button type="button" className="btn btn-primary" disabled={!giftTarget || !giftListingId} onClick={() => {
+          <button type="button" className="btn btn-primary" disabled={!giftTarget || !giftListings.some((item) => item.id === giftListingId)} onClick={() => {
             if (!giftTarget || !giftListingId) return;
             void adminGiftListing(user.id, giftTarget.id, giftListingId)
               .then(() => { setGiftTarget(null); tell(t('giftSent'), 'good'); })

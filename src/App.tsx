@@ -4,7 +4,7 @@ import type { Hub, User } from './data/types';
 import { db } from './data/db';
 import { session } from './data/session';
 import { watchLoginSession } from './data/security';
-import { restoreSession, signOut } from './data/auth';
+import { REMOTE_WORKSPACE_SYNC_ERROR, restoreSession, signOut } from './data/auth';
 import { isAdminUser } from './data/admin';
 import { subscribeRemoteWorkspace, syncRemoteBlocks, syncRemoteHubMessages, syncRemoteHubs, syncRemoteMarket } from './data/cloud';
 import { startDM, setPresence } from './data/chat';
@@ -81,6 +81,11 @@ export default function App() {
   }, [adminVisible]);
 
   useEffect(() => { registerServiceWorker(); }, []);
+  useEffect(() => {
+    const handleWorkspaceSyncError = () => tell(t('err.backendUnavailable'), 'bad');
+    window.addEventListener(REMOTE_WORKSPACE_SYNC_ERROR, handleWorkspaceSyncError);
+    return () => window.removeEventListener(REMOTE_WORKSPACE_SYNC_ERROR, handleWorkspaceSyncError);
+  }, [t]);
   useEffect(() => {
     let active = true;
     void restoreSession().catch((error: unknown) => {

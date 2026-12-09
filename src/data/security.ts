@@ -84,18 +84,17 @@ export async function recordNewLogin(userId: string, id: string): Promise<void> 
   await insertLoginEntry(userId, id);
 }
 
-export async function resumeLogin(userId: string, id: string): Promise<boolean> {
+export type LoginResumeStatus = 'active' | 'revoked' | 'untracked';
+
+export async function resumeLogin(userId: string, id: string): Promise<LoginResumeStatus> {
   const client = requireSupabase();
   const { data, error } = await client.from(table).select('logged_out_at').eq('id', id).eq('user_id', userId).maybeSingle();
   if (error) throw new AppError('err.backendUnavailable');
-  if (data?.logged_out_at) return true;
-  if (!data) {
-    await insertLoginEntry(userId, id);
-    return false;
-  }
+  if (data?.logged_out_at) return 'revoked';
+  if (!data) return 'untracked';
   const { error: updateError } = await client.from(table).update({ last_seen_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId);
   if (updateError) throw new AppError('err.backendUnavailable');
-  return false;
+  return 'active';
 }
 
 export async function loadLoginHistory(userId: string): Promise<LoginHistoryEntry[]> {

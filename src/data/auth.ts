@@ -10,6 +10,18 @@ import type { User } from './types';
 export type AuthResult = { user: User; isNew: boolean; needsEmailConfirmation?: false }
   | { user: null; isNew: true; needsEmailConfirmation: true };
 
+export const REMOTE_WORKSPACE_SYNC_ERROR = 'orbit:workspace-sync-error';
+
+function syncWorkspaceInBackground(userId: string): void {
+  window.setTimeout(() => {
+    if (session.get()?.userId !== userId) return;
+    void syncRemoteWorkspace(userId).catch((error: unknown) => {
+      console.error('Initial workspace sync failed', error);
+      window.dispatchEvent(new Event(REMOTE_WORKSPACE_SYNC_ERROR));
+    });
+  }, 0);
+}
+
 const cleanUsername = (s: string) => s.trim().normalize('NFKC').toLowerCase();
 const cleanEmail = (s: string) => s.trim().normalize('NFKC').toLowerCase();
 const usernameOK = (s: string) => /^[a-z0-9][a-z0-9_]{2,18}[a-z0-9]$/.test(s);
@@ -69,18 +81,19 @@ export async function register(input: { email: string; username: string; name: s
   if (!data.session && data.user.identities?.length === 0) throw new AppError('err.emailTaken');
   if (!data.session) return { user: null, isNew: true, needsEmailConfirmation: true };
 
+  let user: User;
   try {
-    const user = await fetchProfile(data.user.id);
-    await syncRemoteWorkspace(data.user.id);
-    const deviceSessionId = newDeviceSessionId(data.user.id);
-    session.start(data.user.id, data.session.access_token, data.session.expires_at, deviceSessionId);
-    void recordNewLogin(data.user.id, deviceSessionId).catch((error: unknown) => console.error('Could not record account sign-in', error));
-    return { user, isNew: true };
+    user = await fetchProfile(data.user.id);
   } catch {
     await client.auth.signOut().catch(() => undefined);
     session.end();
     throw new AppError('err.accountCreatedSetupIssue');
   }
+  const deviceSessionId = newDeviceSessionId(data.user.id);
+  session.start(data.user.id, data.session.access_token, data.session.expires_at, deviceSessionId);
+  void recordNewLogin(data.user.id, deviceSessionId).catch((error: unknown) => console.error('Could not record account sign-in', error));
+  syncWorkspaceInBackground(data.user.id);
+  return { user, isNew: true };
 }
 
 export async function signIn(input: { email: string; password: string }): Promise<AuthResult> {
@@ -91,10 +104,10 @@ export async function signIn(input: { email: string; password: string }): Promis
   if (!data.user || !data.session) throw new AppError('err.signIn');
 
   const user = await fetchProfile(data.user.id);
-  await syncRemoteWorkspace(data.user.id);
   const deviceSessionId = newDeviceSessionId(data.user.id);
   session.start(data.user.id, data.session.access_token, data.session.expires_at, deviceSessionId);
   void recordNewLogin(data.user.id, deviceSessionId).catch((recordError: unknown) => console.error('Could not record account sign-in', recordError));
+  syncWorkspaceInBackground(data.user.id);
   return { user, isNew: false };
 }
 
@@ -205,25 +218,25 @@ export async function restoreSession(): Promise<void> {
     return;
   }
   const deviceSessionId = getDeviceSessionId(data.session.user.id);
-  let loginRevoked = false;
-  try {
-    loginRevoked = await resumeLogin(data.session.user.id, deviceSessionId);
-  } catch (error) {
-    console.error('Could not verify account sign-in history', error);
-  }
-  if (loginRevoked) {
+  const resumePromise = resumeLogin(data.session.user.id, deviceSessionId).catch((resumeError: unknown) => {
+    console.error('Could not verify account sign-in history', resumeError);
+    return 'active' as const;
+  });
+  const [resumeStatus, user] = await Promise.all([resumePromise, fetchProfile(data.session.user.id)]);
+  if (resumeStatus === 'revoked') {
     const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
     if (signOutError) throw mapAuthError(signOutError);
     clearDeviceSessionId(data.session.user.id);
     session.end();
     return;
   }
-  const user = await fetchProfile(data.session.user.id);
+  const activeDeviceSessionId = resumeStatus === 'untracked' ? undefined : deviceSessionId;
+  if (resumeStatus === 'untracked') clearDeviceSessionId(data.session.user.id);
   db.transaction((state) => {
     state.users[user.id] = user;
   });
-  session.start(user.id, data.session.access_token, data.session.expires_at, deviceSessionId);
-  await syncRemoteWorkspace(user.id);
+  session.start(user.id, data.session.access_token, data.session.expires_at, activeDeviceSessionId);
+  syncWorkspaceInBackground(user.id);
 }
 
 export async function signOut(): Promise<void> {
