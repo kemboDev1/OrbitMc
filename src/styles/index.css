@@ -1739,6 +1739,40 @@ button, a { transition-duration: .18s; }
 .voice-rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: halo-breathe 1.1s ease-in-out infinite; }
 .voice-rec-time { font: 700 12px 'JetBrains Mono', monospace; color: var(--ink); }
 .voice-rec-hint { flex: 1; color: var(--muted); font-size: 12px; }
+.orbit-audio-bubble {
+  display: grid;
+  width: min(290px, 74vw);
+  min-height: 48px;
+  grid-template-columns: 36px minmax(70px, 1fr) 42px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bubble);
+}
+.orbit-audio-bubble > button:first-child {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.orbit-audio-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+}
+.orbit-audio-track span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); }
+.orbit-audio-bubble time { color: var(--muted); font: 700 10px 'JetBrains Mono', monospace; text-align: right; }
+.orbit-audio-player { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .msg-audio-player { margin-top: 6px; max-width: 290px; }
 .msg-audio-player audio { width: 100%; height: 34px; border-radius: 10px; }
 .msg-video-player { width: min(420px, 100%); margin-top: 7px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #08090c; }
@@ -2012,4 +2046,130 @@ button, a { transition-duration: .18s; }
   .composer-poll-btn { display: none; }
   .composer-attach-menu > .composer-attach-poll { display: flex; }
   .composer-box textarea { min-width: 0; }
+}
+
+@media (max-width: 640px) {
+  .market-heading { width: 100%; }
+  .market-copy { width: 100%; }
+  .market-heading h1 { font-size: 28px; }
+  .market-heading p { max-width: 34ch; font-size: 12px; }
+  .market-wallet {
+    display: flex;
+    width: calc(100vw - 24px);
+    max-width: none;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 2px 2px 8px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .market-wallet::-webkit-scrollbar { display: none; }
+  .market-wallet .spark-wallet { flex: 0 0 72px; min-width: 72px; padding-right: 7px; }
+  .market-wallet .spark-wallet small { max-width: 64px; white-space: normal; }
+  .market-wallet > .btn { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+  .studio-platform-card {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px;
+  }
+  .studio-platform-copy { max-width: none; }
+  .studio-platform-card > .btn { width: 100%; min-height: 44px; justify-content: center; }
+  .market-tools { position: relative; }
+  .market-tabs { min-height: 48px; margin-inline: -2px; }
+  .market-tabs button { min-height: 40px; padding-inline: 10px; font-size: 12px; }
+  .market-filters { display: grid; grid-template-columns: minmax(0, 1fr) 128px 44px; }
+  .market-search { width: auto; min-width: 0; height: 44px; }
+  .market-search input { min-width: 0; font-size: 14px; }
+  .sort-select { width: 128px; max-width: none; min-height: 44px; font-size: 12px; }
+  .bag-button { width: 44px; height: 44px; flex-basis: 44px; }
+  .market-banner { min-height: 190px; }
+  .market-banner-copy { max-width: 68%; }
+  .banner-badge-stage { right: -2%; width: 34%; opacity: .72; }
+  .banner-badge-chip { padding: 10px 13px; font-size: 12px; }
+  .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-card { border-radius: 12px; }
+  .product-art { height: clamp(118px, 34vw, 150px); }
+  .product-meta { padding: 10px; }
+  .product-title-line h3 { font-size: 12px !important; }
+  .product-meta > p { min-height: 38px; font-size: 10px !important; }
+  .product-actions { gap: 5px; }
+  .product-actions .btn { min-height: 44px; font-size: 10px; }
+  .provider-grid { grid-template-columns: 1fr; }
+  .provider-pill { min-height: 44px; }
+  .modal-backdrop { align-items: end; }
+  .modal {
+    width: 100%;
+    max-width: none;
+    max-height: min(92dvh, 760px);
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .modal-head { min-height: 64px; align-items: center; padding: 12px 16px; }
+  .modal-head h2 { font-size: 18px; }
+  .modal-close { width: 44px; height: 44px; flex-basis: 44px; }
+  .modal-body { padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .composer-box textarea { min-width: 64px; font-size: 16px; }
+  .orbit-audio-bubble {
+    display: grid;
+    width: min(280px, 74vw);
+    min-height: 48px;
+    grid-template-columns: 36px minmax(70px, 1fr) 42px;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bubble);
+  }
+  .orbit-audio-bubble > button:first-child {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .orbit-audio-track {
+    position: relative;
+    height: 6px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .orbit-audio-track span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); }
+  .orbit-audio-bubble time { color: var(--muted); font: 700 10px 'JetBrains Mono', monospace; text-align: right; }
+  .orbit-audio-player { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .pending-upload-row { display: flex; justify-content: flex-end; width: 100%; padding: 7px 12px; }
+  .pending-upload-bubble {
+    position: relative;
+    width: min(230px, 64vw);
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--raised);
+  }
+  .pending-upload-bubble img, .pending-upload-bubble video { width: 100%; height: 100%; object-fit: cover; opacity: .68; }
+  .pending-upload-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #08090b55;
+    color: #fff;
+    font-size: 11px;
+  }
+  .pending-upload-spinner { width: 28px; height: 28px; border: 3px solid #ffffff66; border-top-color: #fff; border-radius: 50%; animation: slow-spin .75s linear infinite; }
 }

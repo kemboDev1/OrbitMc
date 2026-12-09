@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BellOff, Camera, Clock, Crown, Mic, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Smile, Sparkles, Square, Trash2, Video } from 'lucide-react';
+import { BellOff, Camera, Clock, Crown, Mic, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pause, Play, Smile, Sparkles, Square, Trash2, Video } from 'lucide-react';
 import type { DB, Message, User } from '../data/types';
 import { addReaction, canDeleteMessageForEveryone, canPostInChannel, deleteMessage, editMessage, loadOlderMessages, parseDM, pinMessage, sendMessage, setUserBlocked, startDM, updateRead, votePoll } from '../data/chat';
 import { addRoom, leaveHub } from '../data/hubs';
@@ -24,6 +24,64 @@ import { clearHistory, deleteConversation, getMuteUntil, hiddenBefore, hideMessa
 import { HubSymbol, VECTOR_BADGES, VectorBadge, VerifiedBadge } from './VectorAssets';
 
 const quickEmoji = ['😀', '😂', '🥹', '😍', '😎', '🥳', '🤔', '😭', '🫶', '❤️', '🧡', '💛', '💚', '💙', '💜', '🤍', '🔥', '✨', '⭐', '🎉', '👏', '🙌', '🤝', '👍', '👀', '💯', '🌷', '☀️', '🌙', '☕', '🍰', '🎓', '💻', '🎨', '🚀', '🏆'];
+
+function AudioBubble({ src }: { src: string }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [progress, setProgress] = useState(0);
+
+  const toggle = async () => {
+    const audio = ref.current;
+    if (!audio) return;
+    if (audio.paused) {
+      document.querySelectorAll<HTMLAudioElement>('audio.orbit-audio-player').forEach((other) => {
+        if (other !== audio) { other.pause(); other.currentTime = 0; }
+      });
+      await audio.play();
+    } else {
+      audio.pause();
+    }
+  };
+
+  const fmt = (seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+    const total = Math.floor(seconds);
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  };
+
+  return (
+    <div className={`orbit-audio-bubble ${playing ? 'playing' : ''}`}>
+      <button type="button" onClick={() => void toggle()} aria-label={playing ? 'Pause voice message' : 'Play voice message'}>
+        {playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
+      </button>
+      <button
+        type="button"
+        className="orbit-audio-track"
+        aria-label="Seek voice message"
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+          if (ref.current && Number.isFinite(ref.current.duration)) ref.current.currentTime = ratio * ref.current.duration;
+        }}
+      >
+        <span style={{ width: `${duration > 0 ? (progress / duration) * 100 : 0}%` }} />
+      </button>
+      <time>{fmt(duration > 0 ? duration - progress : 0)}</time>
+      <audio
+        ref={ref}
+        className="orbit-audio-player"
+        src={src}
+        preload="metadata"
+        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)}
+        onTimeUpdate={(event) => setProgress(event.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setProgress(0); if (ref.current) ref.current.currentTime = 0; }}
+      />
+    </div>
+  );
+}
 
 export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, onOpenList }: {
   db: DB; user: User; channel: string | null; setChannel: (id: string) => void; onStartChat: () => void; onOpenList?: () => void;
@@ -70,6 +128,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const [roundVideoRecording, setRoundVideoRecording] = useState(false);
   const [roundVideoSecs, setRoundVideoSecs] = useState(0);
   const [videoBusy, setVideoBusy] = useState(false);
+  const [pendingUpload, setPendingUpload] = useState<{ kind: 'image' | 'video' | 'round' | 'voice'; preview?: string } | null>(null);
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState('');
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -300,6 +359,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
         const rawType = (recorder.mimeType || mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
         const safeType = rawType === 'audio/x-m4a' || rawType === 'audio/aac' ? 'audio/mp4' : rawType;
         const blob = new Blob(audioChunksRef.current, { type: safeType });
+        setPendingUpload({ kind: 'voice' });
         const reader = new FileReader();
         reader.onloadend = () => {
           const rawUrl = typeof reader.result === 'string' ? reader.result : '';
@@ -308,6 +368,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
             .replace(/^(data:audio\/[a-z0-9.+-]+)(?:;[^;]+)?;base64,/i, '$1;base64,');
           if (!fallbackDataUrl || (!user.serverBacked && fallbackDataUrl.length > LIMITS.audioChars)) {
             tell(t('err.voiceTooBig'), 'bad');
+            setPendingUpload(null);
             return;
           }
           const ext = safeType.includes('mp4') ? 'm4a' : safeType.includes('ogg') ? 'ogg' : safeType.includes('mpeg') ? 'mp3' : 'webm';
@@ -321,12 +382,13 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
           })
             .then((audioUrl) => sendMessage({ channel, userId: user.id, text: '', audio: audioUrl, reply }))
             .then(() => { setReply(undefined); if (pref.sound) chime(); })
-            .catch(report);
+            .catch(report)
+            .finally(() => setPendingUpload(null));
         };
         reader.readAsDataURL(blob);
       };
       recorderRef.current = recorder;
-      recorder.start(250);
+      recorder.start(1000);
       setAttachOpen(false);
       setEmojiOpen(false);
       setRecording(true);
@@ -380,6 +442,8 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !channel || blockedConversation || !canPost) return;
+    const preview = URL.createObjectURL(file);
+    setPendingUpload({ kind: 'image', preview });
     setImageBusy(true);
     try {
       const aura = getAura(user);
@@ -396,7 +460,11 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
       await sendMessage({ channel, userId: user.id, text: composer.trim(), image, reply });
       setComposer(''); setReply(undefined);
     } catch (err) { report(err); }
-    finally { setImageBusy(false); }
+    finally {
+      setPendingUpload(null);
+      URL.revokeObjectURL(preview);
+      setImageBusy(false);
+    }
   };
 
   const attachVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -405,10 +473,12 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
     if (!file || !channel || blockedConversation || !canPost) return;
     const localDataUrlSize = Math.ceil(file.size / 3) * 4 + 64;
     const localStateSize = user.serverBacked ? 0 : JSON.stringify(data).length;
-    if (!file.type.startsWith('video/') || (user.serverBacked ? file.size > 10 * 1024 * 1024 : localStateSize + localDataUrlSize > 1_700_000)) {
+    if (!file.type.startsWith('video/') || (user.serverBacked ? file.size > 25 * 1024 * 1024 : localStateSize + localDataUrlSize > 1_700_000)) {
       tell(user.serverBacked ? t('err.videoTooBig') : t('err.videoLocalTooBig'), 'bad');
       return;
     }
+    const preview = URL.createObjectURL(file);
+    setPendingUpload({ kind: 'video', preview });
     setVideoBusy(true);
     try {
       const reader = new FileReader();
@@ -423,7 +493,11 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
       setComposer(''); setReply(undefined); setAttachOpen(false);
       if (pref.sound) chime();
     } catch (err) { report(err); }
-    finally { setVideoBusy(false); }
+    finally {
+      setPendingUpload(null);
+      URL.revokeObjectURL(preview);
+      setVideoBusy(false);
+    }
   };
 
   const startRoundVideo = async () => {
@@ -450,23 +524,29 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
         if (roundVideoCancelRef.current || !roundVideoChunksRef.current.length) return;
         const type = (recorder.mimeType || mimeType || 'video/webm').split(';')[0];
         const blob = new Blob(roundVideoChunksRef.current, { type });
-        if (blob.size > (user.serverBacked ? 10 * 1024 * 1024 : Math.max(0, Math.floor((1_700_000 - JSON.stringify(data).length) * 0.75)))) {
+        if (blob.size > (user.serverBacked ? 25 * 1024 * 1024 : Math.max(0, Math.floor((1_700_000 - JSON.stringify(data).length) * 0.75)))) {
           tell(user.serverBacked ? t('err.videoTooBig') : t('err.videoLocalTooBig'), 'bad');
           return;
         }
         const ext = type === 'video/mp4' ? 'mp4' : 'webm';
+        const preview = URL.createObjectURL(blob);
+        setPendingUpload({ kind: 'round', preview });
         const reader = new FileReader();
         reader.onloadend = () => {
           const fallbackDataUrl = typeof reader.result === 'string' ? reader.result : undefined;
           void uploadMediaBlob({ userId: user.id, folder: 'chat', blob, ext, serverBacked: user.serverBacked, fallbackDataUrl })
             .then((video) => sendMessage({ channel, userId: user.id, text: '', video, videoRound: true, reply }))
             .then(() => { setReply(undefined); if (pref.sound) chime(); })
-            .catch(report);
+            .catch(report)
+            .finally(() => {
+              setPendingUpload(null);
+              URL.revokeObjectURL(preview);
+            });
         };
         reader.readAsDataURL(blob);
       };
       roundVideoRecorderRef.current = recorder;
-      recorder.start(250);
+      recorder.start(1000);
       setAttachOpen(false); setEmojiOpen(false); setRoundVideoRecording(true); setRoundVideoSecs(0);
       const startedAt = Date.now();
       roundVideoTimerRef.current = window.setInterval(() => {
@@ -709,7 +789,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
               {editId === msg.id ? <form className="edit-message" onSubmit={(e) => { e.preventDefault(); editSave(msg); }}><input ref={editRef} value={editText} maxLength={maxChars} onChange={(e) => setEditText(e.target.value)} /><div><button type="button" className="text-action" onClick={() => setEditId(null)}>{t('cancel')}</button><button type="submit" className="btn btn-primary btn-small">{t('save')}</button></div></form> : <>
                 {msg.text && <div className={`message-text ${fontClass} ${effectClass}`}>{renderRichText(msg.text)}{msg.edited && <span className="edited-label"> · {t('edit').toLowerCase()}</span>}</div>}
                 {msg.text && extractYouTubeIds(msg.text).map((ytId) => <YouTubeEmbedCard key={ytId} videoId={ytId} />)}
-              {msg.audio && <div className="msg-audio-player"><audio controls src={msg.audio} preload="metadata" /></div>}
+              {msg.audio && <AudioBubble src={msg.audio} />}
               {msg.video && <div className={cx('msg-video-player', msg.videoRound && 'round')}><video controls playsInline preload="metadata" src={msg.video} /></div>}
                 {msg.sticker && <div className="message-sticker"><VectorBadge id={msg.sticker} size="lg" /></div>}
                 {msg.image && <button type="button" className="message-image-btn" onClick={() => setLightboxSrc(msg.image!)}><img className="message-image" src={msg.image} alt="" loading="lazy" /></button>}
@@ -737,6 +817,21 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
             </div>}
           </article>;
         })}
+        {pendingUpload && (
+          <article className="pending-upload-row mine" aria-live="polite">
+            <div className="pending-upload-bubble">
+              {pendingUpload.preview && pendingUpload.kind !== 'round'
+                ? <img src={pendingUpload.preview} alt="" />
+                : pendingUpload.preview
+                  ? <video src={pendingUpload.preview} muted playsInline />
+                  : null}
+              <div className="pending-upload-overlay">
+                <span className="pending-upload-spinner" aria-hidden="true" />
+                <span>{pendingUpload.kind === 'image' ? t('loading') : pendingUpload.kind === 'round' ? t('loading') : pendingUpload.kind === 'voice' ? t('loading') : t('loading')}</span>
+              </div>
+            </div>
+          </article>
+        )}
       </div>
 
       {newMessageCount > 0 && <button type="button" className="new-messages-jump" onClick={() => { const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); nearBottomRef.current = true; setNewMessageCount(0); }}><Icon name="down" size={15} />{t('newMessagesCount', { count: newMessageCount })}</button>}
