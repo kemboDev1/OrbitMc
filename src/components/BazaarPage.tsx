@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, Heart, Lock, ShoppingBag, Sparkles } from 'lucide-react';
+import { ExternalLink, Heart, Layers, Lock, ShoppingBag, Sparkles } from 'lucide-react';
 import type { DB, Listing, ListingKind, User } from '../data/types';
-import { buyListing, claimDaily, createListing, equipListing, getAura, getListingFavoriteCount, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
+import { buyListing, claimDaily, createListing, equipListing, getAura, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
 import { useI18n } from '../i18n';
 import { AppError } from '../data/errors';
 import { AURA, LIMITS, STUDIO_URL } from '../config';
@@ -25,6 +25,8 @@ const themePresets = [
 ];
 
 type Kind = 'all' | ListingKind | 'favorites' | 'owned' | 'made';
+const SHOP_PAGE_SIZE = 12;
+const EMPTY_FAVORITES: string[] = [];
 
 function dailyCollected(user: User): boolean {
   if (!user.lastDaily) return false;
@@ -47,6 +49,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
   const [removeItem, setRemoveItem] = useState<Listing | null>(null);
   const [removing, setRemoving] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(SHOP_PAGE_SIZE);
 
   useEffect(() => {
     const openCreator = () => setCreatorOpen(true);
@@ -57,10 +60,23 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
   const aura = getAura(user);
   const hasCollectedDaily = dailyCollected(user);
   const all = useMemo(() => Object.values(db.listings).filter((l) => !l.removed), [db.listings]);
-  const myListings = all.filter((l) => l.sellerId === user.id);
-  const favIds = user.favorites ?? [];
-  const favorites = all.filter((l) => favIds.includes(l.id));
-  const owned = Object.values(db.listings).filter((l) => !l.removed && (user.inventory.includes(l.id) || l.sellerId === user.id));
+  const favIds = user.favorites ?? EMPTY_FAVORITES;
+  const myListings = useMemo(() => all.filter((l) => l.sellerId === user.id), [all, user.id]);
+  const favorites = useMemo(() => all.filter((l) => favIds.includes(l.id)), [all, favIds]);
+  const owned = useMemo(
+    () => all.filter((l) => user.inventory.includes(l.id) || l.sellerId === user.id),
+    [all, user.inventory, user.id],
+  );
+  const favoriteCounts = useMemo(() => {
+    if (user.serverBacked) return null;
+    const counts = new Map<string, number>();
+    for (const person of Object.values(db.users)) {
+      for (const listingId of person.favorites ?? []) {
+        counts.set(listingId, (counts.get(listingId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [db.users, user.serverBacked]);
   const filtered = useMemo(() => {
     let items = all.filter((l) => !l.auraOnly || aura || l.sellerId === user.id);
     if (kind !== 'all' && kind !== 'owned' && kind !== 'made' && kind !== 'favorites') items = items.filter((l) => l.kind === kind);
@@ -76,7 +92,16 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     if (sort === 'low') list.sort((a, b) => a.price - b.price);
     if (sort === 'high') list.sort((a, b) => b.price - a.price);
     return list;
-  }, [all, kind, query, sort, aura, owned, myListings, db.users]);
+  }, [all, kind, query, sort, aura, favorites, owned, myListings, db.users]);
+
+  useEffect(() => {
+    setVisibleCount(SHOP_PAGE_SIZE);
+  }, [kind, query, sort]);
+
+  const visibleListings = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount],
+  );
 
   const report = (e: unknown) => tell(e instanceof AppError ? t(e.key) : t('err.generic'), 'bad');
   const buy = async (l: Listing) => { try { await buyListing(user.id, l.id); tell(t('bought'), 'good'); } catch (e) { report(e); } };
@@ -148,22 +173,24 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     </div>
 
     <div className="market-tools">
-      <div className="market-tabs">{(['all', 'favorites', 'bundle', 'theme', 'frame', 'stickers', 'badge', 'owned', 'made'] as Kind[]).map((k) => <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>{k === 'all' ? t('allItems') : k === 'favorites' ? `${t('favorites')} (${favorites.length})` : k === 'owned' ? t('bag') : k === 'made' ? t('yourShop') : k === 'bundle' ? t('bundles') : t(k === 'theme' ? 'themes' : k === 'frame' ? 'frames' : k === 'stickers' ? 'stickers' : 'badge')}</button>)}</div>
+      <div className="market-tabs">{(['all', 'favorites', 'bundle', 'theme', 'frame', 'stickers', 'badge', 'owned', 'made'] as Kind[]).map((k) => <button type="button" key={k} aria-pressed={kind === k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}><span className="market-tab-icon" aria-hidden="true">{k === 'all' ? <Icon name="grid" size={14} /> : k === 'favorites' ? <Heart size={14} /> : k === 'bundle' ? <Layers size={14} /> : k === 'theme' ? <Icon name="palette" size={14} /> : k === 'frame' ? <Icon name="image" size={14} /> : k === 'stickers' ? <Icon name="smile" size={14} /> : k === 'badge' ? <Icon name="shield" size={14} /> : k === 'owned' ? <ShoppingBag size={14} /> : <Icon name="spark" size={14} />}</span><span>{k === 'all' ? t('allItems') : k === 'favorites' ? `${t('favorites')} (${favorites.length})` : k === 'owned' ? t('bag') : k === 'made' ? t('yourShop') : k === 'bundle' ? t('bundles') : t(k === 'theme' ? 'themes' : k === 'frame' ? 'frames' : k === 'stickers' ? 'stickers' : 'badge')}</span></button>)}</div>
       <div className="market-filters">
-        <label className="market-search"><Icon name="search" size={16} /><input placeholder={t('searchMarket')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <label className="market-search"><Icon name="search" size={16} /><input aria-label={t('searchMarket')} placeholder={t('searchMarket')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
         <select className="sort-select" aria-label={t('filters')} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="featured">{t('featured')}</option><option value="latest">{t('latest')}</option><option value="popular">{t('popular')}</option><option value="low">{t('priceLow')}</option><option value="high">{t('priceHigh')}</option></select>
         <button className="icon-btn bag-button" title={t('bag')} aria-label={t('bag')} onClick={() => setBagOpen(true)}><Icon name="grid" size={17} />{owned.length > 0 && <span className="bag-count">{owned.length}</span>}</button>
       </div>
     </div>
     {kind === 'all' && !query && <div className="market-banner"><div className="market-banner-copy"><span className="banner-kicker">{t('marketBannerKicker')}</span><h2>{t('marketBannerTitle')}</h2><p>{t('marketBannerText')}</p><div className="banner-cta-row"><button className="btn btn-primary" onClick={() => setCreatorOpen(true)}><Icon name="palette" size={15} />{t('makeListing')}</button><button className="btn btn-outline" onClick={() => { setBadgeStudioInitialId(undefined); setBadgeStudioOpen(true); }}><Icon name="spark" size={15} />{t('badgeStudio')}</button></div></div><div className="banner-badge-stage" aria-hidden="true"><span className="banner-badge-glow"/><span className="banner-badge-orbit"/><span className="banner-badge-chip"><Sparkles size={40} strokeWidth={1.7} /></span><span className="banner-badge-dot banner-badge-dot-one"/><span className="banner-badge-dot banner-badge-dot-two"/></div></div>}
     <div className="market-section-title"><h2>{kind === 'owned' ? t('bag') : kind === 'made' ? t('yourShop') : sort === 'featured' ? t('featured') : t(sort === 'latest' ? 'latest' : sort === 'popular' ? 'popular' : 'allItems')}</h2><span>{filtered.length.toLocaleString(lang)} {t('allItems').toLowerCase()}</span></div>
-    {filtered.length ? <div className="product-grid">{filtered.map((l, index) => {
+    {filtered.length ? <div className="product-grid">{visibleListings.map((l, index) => {
       const seller = db.users[l.sellerId];
       const listingName = lang === 'uz' ? l.nameUz ?? l.name : lang === 'ru' ? l.nameRu ?? l.name : l.name;
       const listingAbout = lang === 'uz' ? l.aboutUz ?? l.about : lang === 'ru' ? l.aboutRu ?? l.about : l.about;
       const isOwned = user.inventory.includes(l.id) || l.sellerId === user.id;
       const isInUse = user.theme === l.id || user.frame === l.id || user.stickerPack === l.id || user.badge === l.id;
-      const favoriteCount = getListingFavoriteCount(l.id);
+      const favoriteCount = user.serverBacked
+        ? Math.max(0, l.favoriteCount ?? 0)
+        : favoriteCounts?.get(l.id) ?? 0;
       return <article className="product-card" key={l.id} style={{
         '--product-order': index,
         '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? (l.kind === 'stickers' ? '#252236' : '#f1ded6'),
@@ -218,6 +245,14 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
         </div>
       </article>;
     })}</div> : <div className="inline-empty market-empty"><div className="empty-mark"><Icon name="market" size={20} /></div><p>{kind === 'owned' ? t('bagEmpty') : t('noResults')}</p>{kind === 'made' && <button className="btn btn-secondary btn-small" onClick={() => setCreatorOpen(true)}>{t('makeListing')}</button>}</div>}
+    {visibleCount < filtered.length && (
+      <div className="market-load-more">
+        <button type="button" className="btn btn-outline" onClick={() => setVisibleCount((count) => Math.min(count + SHOP_PAGE_SIZE, filtered.length))}>
+          {t('loadMore')}
+          <span>{visibleCount.toLocaleString(lang)} / {filtered.length.toLocaleString(lang)}</span>
+        </button>
+      </div>
+    )}
 
     <div className="market-maker-callout"><div><span className="eyebrow">{t('makerTitle')}</span><h2>{t('creatorTitle')}</h2><p>{t('marketSub')}</p></div><button className="btn btn-primary" onClick={() => setCreatorOpen(true)}><Icon name="plus" size={16} />{t('makeListing')}</button></div>
 
