@@ -2259,6 +2259,8 @@ button, a { transition-duration: .18s; }
 
 
 /* OrbitMc Shop refresh: compact layouts, consistent touch targets and restrained motion. */
+.product-art:focus-visible { outline-offset: -4px; }
+
 .market-page {
   width: 100%;
   min-width: 0;

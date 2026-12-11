@@ -26,6 +26,7 @@ const themePresets = [
 
 type Kind = 'all' | ListingKind | 'favorites' | 'owned' | 'made';
 const SHOP_PAGE_SIZE = 12;
+const EMPTY_FAVORITES: string[] = [];
 
 function dailyCollected(user: User): boolean {
   if (!user.lastDaily) return false;
@@ -59,7 +60,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
   const aura = getAura(user);
   const hasCollectedDaily = dailyCollected(user);
   const all = useMemo(() => Object.values(db.listings).filter((l) => !l.removed), [db.listings]);
-  const favIds = user.favorites ?? [];
+  const favIds = user.favorites ?? EMPTY_FAVORITES;
   const myListings = useMemo(() => all.filter((l) => l.sellerId === user.id), [all, user.id]);
   const favorites = useMemo(() => all.filter((l) => favIds.includes(l.id)), [all, favIds]);
   const owned = useMemo(
