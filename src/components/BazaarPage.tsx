@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, Heart, Lock, ShoppingBag, Sparkles } from 'lucide-react';
+import { ExternalLink, Heart, Layers, Lock, ShoppingBag, Sparkles } from 'lucide-react';
 import type { DB, Listing, ListingKind, User } from '../data/types';
 import { buyListing, claimDaily, createListing, equipListing, getAura, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
 import { useI18n } from '../i18n';
@@ -173,7 +173,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     </div>
 
     <div className="market-tools">
-      <div className="market-tabs">{(['all', 'favorites', 'bundle', 'theme', 'frame', 'stickers', 'badge', 'owned', 'made'] as Kind[]).map((k) => <button type="button" key={k} aria-pressed={kind === k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>{k === 'all' ? t('allItems') : k === 'favorites' ? `${t('favorites')} (${favorites.length})` : k === 'owned' ? t('bag') : k === 'made' ? t('yourShop') : k === 'bundle' ? t('bundles') : t(k === 'theme' ? 'themes' : k === 'frame' ? 'frames' : k === 'stickers' ? 'stickers' : 'badge')}</button>)}</div>
+      <div className="market-tabs">{(['all', 'favorites', 'bundle', 'theme', 'frame', 'stickers', 'badge', 'owned', 'made'] as Kind[]).map((k) => <button type="button" key={k} aria-pressed={kind === k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}><span className="market-tab-icon" aria-hidden="true">{k === 'all' ? <Icon name="grid" size={14} /> : k === 'favorites' ? <Heart size={14} /> : k === 'bundle' ? <Layers size={14} /> : k === 'theme' ? <Icon name="palette" size={14} /> : k === 'frame' ? <Icon name="image" size={14} /> : k === 'stickers' ? <Icon name="smile" size={14} /> : k === 'badge' ? <Icon name="shield" size={14} /> : k === 'owned' ? <ShoppingBag size={14} /> : <Icon name="spark" size={14} />}</span><span>{k === 'all' ? t('allItems') : k === 'favorites' ? `${t('favorites')} (${favorites.length})` : k === 'owned' ? t('bag') : k === 'made' ? t('yourShop') : k === 'bundle' ? t('bundles') : t(k === 'theme' ? 'themes' : k === 'frame' ? 'frames' : k === 'stickers' ? 'stickers' : 'badge')}</span></button>)}</div>
       <div className="market-filters">
         <label className="market-search"><Icon name="search" size={16} /><input aria-label={t('searchMarket')} placeholder={t('searchMarket')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
         <select className="sort-select" aria-label={t('filters')} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="featured">{t('featured')}</option><option value="latest">{t('latest')}</option><option value="popular">{t('popular')}</option><option value="low">{t('priceLow')}</option><option value="high">{t('priceHigh')}</option></select>

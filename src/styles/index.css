@@ -2259,6 +2259,11 @@ button, a { transition-duration: .18s; }
 
 
 /* OrbitMc Shop refresh: compact layouts, consistent touch targets and restrained motion. */
+.market-tabs button { display: inline-flex; align-items: center; gap: 7px; }
+.market-tab-icon { display: inline-grid; flex: 0 0 14px; place-items: center; color: var(--muted); opacity: .9; }
+.market-tabs button.active .market-tab-icon { color: var(--accent); opacity: 1; }
+.market-tab-icon svg { width: 14px; height: 14px; stroke-width: 1.9; }
+
 .product-art:focus-visible { outline-offset: -4px; }
 
 .market-page {
