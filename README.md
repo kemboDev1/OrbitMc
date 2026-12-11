@@ -1,6 +1,10 @@
 # OrbitMc
 
-A multi-language (**EN / RU / UZ**), installable community & messaging SaaS platform built with **React 19 + TypeScript + Vite + Supabase + Electron**, featuring Direct Messaging, Discord-style Hubs with collapsible Rooms, Voice & YouTube embeds, a Creator Asset Shop with animated gradient frames & banners, OrbitXP milestones, 3-tier Verified Badges, Admin Moderation Panel, and server-verified **Orbit+ & Credits Billing** (Stripe, LemonSqueezy, Click, Payme).
+**OrbitMc is a configurable white-label community and messaging platform for IT academies, learning centres and training teams.** It brings cohorts, mentors and members into one branded workspace with Direct Messaging, Discord-style Hubs and Rooms, voice messages, community recognition, moderation tools and creator features.
+
+The current commercial deployment model is a **dedicated instance per organization**, configured through [`src/brand.config.ts`](src/brand.config.ts) and deployed with a separate frontend and Supabase project. A shared multi-tenant service is a future architecture track, not a production offer today.
+
+Built with **React 19 + TypeScript + Vite + Supabase + Electron**; supports English, Russian and Uzbek.
 
 ## Core Highlights
 
