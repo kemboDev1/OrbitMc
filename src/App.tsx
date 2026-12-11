@@ -21,7 +21,7 @@ import { Avatar } from './components/Avatar';
 import { BrandMark } from './components/BrandMark';
 import { RouteChunkBoundary } from './components/RouteChunkBoundary';
 import { AuthScreen } from './components/AuthScreen';
-import { LandingPage } from './components/LandingPage';
+import { WhiteLabelLanding } from './components/WhiteLabelLanding';
 import { ChatScreen } from './components/ChatScreen';
 import { HubPage, PeoplePage, CreateHubModal } from './components/HubPages';
 import { SearchModal } from './components/SearchModal';
@@ -255,7 +255,7 @@ export default function App() {
       </main>
     );
   }
-  if (!user) return <>{restoreError && <div className="restore-notice" role="alert">{restoreError}</div>}{authOpen || isDesktop() || isStandalone() ? <AuthScreen initial="signin" onCancel={isDesktop() || isStandalone() ? undefined : () => setAuthOpen(false)} onDone={() => { setRestoreError(''); setAuthOpen(false); setView('chats'); setChannel(null); }} /> : <LandingPage onEnter={openAuth} />}<ToastHost /></>;
+  if (!user) return <>{restoreError && <div className="restore-notice" role="alert">{restoreError}</div>}{authOpen || isDesktop() || isStandalone() ? <AuthScreen initial="signin" onCancel={isDesktop() || isStandalone() ? undefined : () => setAuthOpen(false)} onDone={() => { setRestoreError(''); setAuthOpen(false); setView('chats'); setChannel(null); }} /> : <WhiteLabelLanding onEnter={openAuth} />}<ToastHost /></>;
 
   const report = (error: unknown) => tell(error instanceof AppError ? t(error.key) : t('err.generic'), 'bad');
   const changePresence = async (next: User['presence']) => {
