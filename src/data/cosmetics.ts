@@ -1,5 +1,5 @@
 import { createStore } from '../lib/store';
-import type { AuraSub, ID } from './types';
+import type { AcademyRole, AuraSub, ID } from './types';
 
 export interface UserCosmetics {
   theme: ID | null;
@@ -9,7 +9,7 @@ export interface UserCosmetics {
   accent: string | null;
   aura: AuraSub | null;
   isAdmin?: boolean;
-  role?: 'member' | 'mod' | 'admin';
+  role?: AcademyRole | 'member' | 'mod';
   favorites?: ID[];
   xpMilestonesClaimed?: number[];
   chatFont?: 'sans' | 'display' | 'mono' | 'serif';

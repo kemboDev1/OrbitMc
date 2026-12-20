@@ -4,6 +4,7 @@ import { db } from './db';
 import { AppError } from './errors';
 import type { Hub, Role, Room, User } from './types';
 import { getAura } from './market';
+import { isAdminUser, isMentorUser, isWorkerUser } from './admin';
 import {
   addRemoteHubRoom,
   clearRemoteHubRoomHistory,
@@ -70,8 +71,9 @@ export function makeHub(input: { userId: string; name: string; about: string; em
   if (about.length > LIMITS.hubAbout) throw new AppError('err.hubAbout');
   const groupCode = cleanGroupCode(input.groupCode);
   const person = db.get().users[input.userId];
+  if (isWorkerUser(person)) throw new AppError('err.workerRestricted');
   const tier = person ? getAura(person)?.tier : undefined;
-  const max = tier ? AURA[tier].hubs : FREE.hubs;
+  const max = isAdminUser(person) || isMentorUser(person) ? Math.max(100, tier ? AURA[tier].hubs : FREE.hubs) : (tier ? AURA[tier].hubs : FREE.hubs);
   const ownedHubCount = person?.serverBacked
     ? Object.values(db.get().hubs).filter((hub) => hub.remote && hub.ownerId === input.userId).length
     : liveHubs(db.get(), input.userId).length;
@@ -152,6 +154,7 @@ export function updateHub(hubId: string, userId: string, patch: { name?: string;
 }
 
 export function joinHub(hubId: string, userId: string): void | Promise<void> {
+  if (isWorkerUser(db.get().users[userId])) throw new AppError('err.workerRestricted');
   const existing = db.get().hubs[hubId];
   if (existing?.adminLocked) throw new AppError('err.hubLocked');
   if (existing?.remote) return joinRemoteHub(userId, hubId);
@@ -163,6 +166,7 @@ export function joinHub(hubId: string, userId: string): void | Promise<void> {
 }
 
 export function joinInvite(invite: string, userId: string): Hub | null | Promise<Hub | null> {
+  if (isWorkerUser(db.get().users[userId])) throw new AppError('err.workerRestricted');
   const hub = Object.values(db.get().hubs).find((h) => h.invite === invite);
   if (hub?.adminLocked) throw new AppError('err.hubLocked');
   if (!hub) return db.get().users[userId]?.serverBacked ? joinRemoteInvite(userId, invite) : null;

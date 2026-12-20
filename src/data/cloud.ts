@@ -1,5 +1,5 @@
 import { db } from './db';
-import type { BadgeData, CreditTransaction, FrameData, Hub, Message, Presence, Role, Room, ThemeData, User } from './types';
+import type { AcademyRole, BadgeData, CreditTransaction, FrameData, Hub, Message, Presence, Role, Room, ThemeData, User } from './types';
 import { requireSupabase } from '../lib/supabase';
 import { AppError } from './errors';
 import { replaceRemoteBlocks, setRemoteBlocked } from './chatControls';
@@ -27,7 +27,7 @@ interface ProfileRow {
   equipped_theme?: string | null;
   equipped_stickers?: string | null;
   equipped_badge?: string | null;
-  role?: 'member' | 'mod' | 'admin' | null;
+  role?: AcademyRole | 'member' | 'mod' | null;
   presence: Presence;
   status_text: string;
   created_at: string;
@@ -282,7 +282,7 @@ function toUser(row: ProfileRow, previous?: User): User {
     bot: undefined,
     auth: undefined,
     isAdmin: row.role === 'admin',
-    role: row.role ?? 'member',
+    role: row.role === 'member' ? 'student' : row.role === 'mod' ? 'mentor' : (row.role ?? 'student'),
     favorites: previous?.favorites ?? saved?.favorites ?? [],
     xpMilestonesClaimed: previous?.xpMilestonesClaimed ?? saved?.xpMilestonesClaimed ?? [],
     aura: row.aura_tier
@@ -704,6 +704,35 @@ export async function syncRemoteWorkspace(userId: string): Promise<void> {
 
 export function subscribeRemoteWorkspace(userId: string, onError: (error: Error) => void): () => void {
   const client = requireSupabase();
+  let marketTimer: number | null = null;
+  let hubsTimer: number | null = null;
+  let roomTimers = new Map<string, number>();
+
+  const scheduleMarketSync = () => {
+    if (marketTimer !== null) return;
+    marketTimer = window.setTimeout(() => {
+      marketTimer = null;
+      void syncRemoteMarket(userId).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Shop sync failed')));
+    }, 250);
+  };
+
+  const scheduleHubsSync = () => {
+    if (hubsTimer !== null) return;
+    hubsTimer = window.setTimeout(() => {
+      hubsTimer = null;
+      void syncRemoteHubs(userId).then(() => syncRemoteHubMessages(userId)).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Community sync failed')));
+    }, 250);
+  };
+
+  const scheduleRoomSync = (roomId: string) => {
+    if (roomTimers.has(roomId)) return;
+    const timer = window.setTimeout(() => {
+      roomTimers.delete(roomId);
+      void syncRemoteHubMessages(userId, roomId).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Room message sync failed')));
+    }, 180);
+    roomTimers.set(roomId, timer);
+  };
+
   const channel = client.channel(`workspace:${userId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (payload) => {
       if (payload.eventType === 'DELETE') {
@@ -725,21 +754,11 @@ export function subscribeRemoteWorkspace(userId: string, onError: (error: Error)
       if (!row || typeof row.id !== 'string' || typeof row.sender_id !== 'string' || typeof row.recipient_id !== 'string') return;
       cacheRemoteDirectMessage(row);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'market_listings' }, () => {
-      void syncRemoteMarket(userId).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Shop sync failed')));
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'market_wallets', filter: `user_id=eq.${userId}` }, () => {
-      void syncRemoteMarket(userId).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Wallet sync failed')));
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'hubs' }, () => {
-      void syncRemoteHubs(userId).then(() => syncRemoteHubMessages(userId)).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Community sync failed')));
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_rooms' }, () => {
-      void syncRemoteHubs(userId).then(() => syncRemoteHubMessages(userId)).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Room sync failed')));
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_members' }, () => {
-      void syncRemoteHubs(userId).then(() => syncRemoteHubMessages(userId)).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Membership sync failed')));
-    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'market_listings' }, scheduleMarketSync)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'market_wallets', filter: `user_id=eq.${userId}` }, scheduleMarketSync)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'hubs' }, scheduleHubsSync)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_rooms' }, scheduleHubsSync)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_members' }, scheduleHubsSync)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_messages' }, (payload) => {
       if (payload.eventType === 'DELETE') {
         const row = payload.old as { id?: string; room_id?: string };
@@ -747,12 +766,18 @@ export function subscribeRemoteWorkspace(userId: string, onError: (error: Error)
         return;
       }
       const row = payload.new as { room_id?: string };
-      if (row?.room_id) void syncRemoteHubMessages(userId, row.room_id).catch((error: unknown) => onError(error instanceof Error ? error : new Error('Room message sync failed')));
+      if (row?.room_id) scheduleRoomSync(row.room_id);
     })
     .subscribe((status, error) => {
       if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && error) onError(error);
     });
-  return () => { void client.removeChannel(channel); };
+  return () => {
+    if (marketTimer !== null) window.clearTimeout(marketTimer);
+    if (hubsTimer !== null) window.clearTimeout(hubsTimer);
+    roomTimers.forEach((timer) => window.clearTimeout(timer));
+    roomTimers.clear();
+    void client.removeChannel(channel);
+  };
 }
 
 export async function updateRemoteProfile(userId: string, values: { name?: string; bio?: string; avatar?: string | null; banner?: string | null; profileStroke?: string | null; profileTags?: string[]; profileTemplate?: 'clean' | 'halo' | 'frame'; hideGiftSenders?: boolean; chatFont?: 'sans' | 'display' | 'mono' | 'serif'; messageEffect?: 'none' | 'glow' | 'aurora' | 'ember'; equippedFrame?: string | null; equippedTheme?: string | null; equippedStickers?: string | null; equippedBadge?: string | null; presence?: Presence; statusText?: string }) {
@@ -860,10 +885,17 @@ export async function adminRemoteGrantAura(targetUserId: string, tier: 'ember' |
   if (error) throw new AppError('err.notMember');
 }
 
-export async function adminRemoteSetRole(targetUserId: string, role: 'member' | 'mod' | 'admin'): Promise<void> {
+export async function adminRemoteSetRole(targetUserId: string, role: AcademyRole | 'member' | 'mod'): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.rpc('admin_set_user_role', { target_user_id: targetUserId, next_role: role });
+  const normalized: AcademyRole = role === 'member' ? 'student' : role === 'mod' ? 'mentor' : role;
+  const { error } = await client.rpc('admin_set_user_role', { target_user_id: targetUserId, next_role: normalized });
   if (error) throw new AppError('err.notMember');
+}
+
+export async function mentorRemoteAwardBadge(targetUserId: string, listingId: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('mentor_award_badge', { target_user_id: targetUserId, target_listing_id: listingId });
+  if (error) throw mapMarketError(error, 'err.notMember');
 }
 
 export async function adminRemoteDeleteUser(targetUserId: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { Award, Check, Palette, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
-import type { AuraTier, DB, Hub, Listing, User } from '../data/types';
+import type { AcademyRole, AuraTier, DB, Hub, Listing, User } from '../data/types';
 import {
   adminAdjustSparks,
   adminDeleteUser,
@@ -14,6 +14,7 @@ import {
   adminToggleSuspended,
   getWorkspaceStats,
   isAdminUser,
+  normalizeAcademyRole,
 } from '../data/admin';
 import { db as dbApi } from '../data/db';
 import { resetContactState } from '../data/chatControls';
@@ -205,7 +206,14 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
               <div className="admin-mini-row" key={u.id}>
                 <Avatar user={u} size="xs" showStatus />
                 <div><b>{u.name}</b><small>@{u.username} · {u.sparks} {t('sparks')}</small></div>
-                {u.isAdmin && <span className="admin-tag">{t('admin')}</span>}
+                {(() => {
+                  const role = normalizeAcademyRole(u);
+                  return (
+                    <span className={`role-chip ${role}`}>
+                      {t(role === 'admin' ? 'roleAdmin' : role === 'mentor' ? 'roleMentor' : role === 'worker' ? 'roleWorker' : 'roleStudent')}
+                    </span>
+                  );
+                })()}
                 {hasAura(u.id) && <span className="aura-pill">{u.aura?.tier.toUpperCase()}</span>}
               </div>
             ))}
@@ -238,8 +246,14 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
                 <div className="admin-row-title">
                   <b>{u.name}<VerifiedBadge user={u} size={13} /></b>
                   <small>@{u.username}</small>
-                  {u.isAdmin && <span className="admin-tag">{t('admin')}</span>}
-                  {!u.isAdmin && u.role === 'mod' && <span className="role-chip mod">{t('roleMod')}</span>}
+                  {(() => {
+                    const role = normalizeAcademyRole(u);
+                    return (
+                      <span className={`role-chip ${role}`}>
+                        {t(role === 'admin' ? 'roleAdmin' : role === 'mentor' ? 'roleMentor' : role === 'worker' ? 'roleWorker' : 'roleStudent')}
+                      </span>
+                    );
+                  })()}
                   {activeAura && <span className="aura-pill">ORBIT+ {activeAura.toUpperCase()}</span>}
                   {u.suspended && <span className="danger-pill">{t('adminSuspend')}</span>}
                 </div>
@@ -277,16 +291,17 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
                 <select
                   className="sort-select"
                   aria-label="Role"
-                  value={u.isAdmin ? 'admin' : u.role ?? 'member'}
+                  value={normalizeAcademyRole(u)}
                   onChange={(e) => {
-                    const next = e.target.value as 'member' | 'mod' | 'admin';
+                    const next = e.target.value as AcademyRole;
                     void Promise.resolve(adminSetUserRole(user.id, u.id, next))
                       .then(() => tell(t('memberRoleUpdated'), 'good'))
                       .catch(() => tell(t('err.generic'), 'bad'));
                   }}
                 >
-                  <option value="member">{t('roleMember')}</option>
-                  <option value="mod">{t('roleMod')}</option>
+                  <option value="student">{t('roleStudent')}</option>
+                  <option value="mentor">{t('roleMentor')}</option>
+                  <option value="worker">{t('roleWorker')}</option>
                   <option value="admin">{t('roleAdmin')}</option>
                 </select>
                 <button className={`btn btn-small ${u.suspended ? 'btn-outline' : 'btn-danger-outline'}`} onClick={() => { adminToggleSuspended(user.id, u.id); tell(t('presenceUpdated'), 'good'); }}>{u.suspended ? t('adminUnsuspend') : t('adminSuspend')}</button>

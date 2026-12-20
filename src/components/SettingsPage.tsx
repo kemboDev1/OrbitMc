@@ -5,7 +5,7 @@ import { updateAccent, updateProFlex, updateProfile } from '../data/profile';
 import { session } from '../data/session';
 import { changePassword, signOut } from '../data/auth';
 import { loadLoginHistory, revokeLoginEntry, type LoginHistoryEntry } from '../data/security';
-import { isAdminUser, toggleSelfAdminPreview } from '../data/admin';
+import { isAdminUser, normalizeAcademyRole, toggleSelfAdminPreview } from '../data/admin';
 import { computeOrbitXP, hasAura } from '../data/market';
 import { fetchPublicProfileDetails } from '../data/cloud';
 import { db } from '../data/db';
@@ -202,6 +202,7 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
   const storageLimitText = storageLimit ? `${(storageLimit / 1_000_000).toFixed(1)} MB` : t('storageExpanded');
   const deviceSteps = device === 'ios' ? t('installIos') : device === 'android' ? t('installAndroid') : t('installDesktop');
   const adminOn = isAdminUser(user);
+  const academyRole = normalizeAcademyRole(user);
 
   return <div className="page-content settings-page">
     <div className="page-heading"><div><div className="eyebrow">{t('settingsEyebrow')}</div><h1>{t('settings')}</h1><p>{t('appearanceHint')}</p></div><div className="settings-profile-top"><Avatar user={user} size="md" showStatus /><div><b>{user.name}</b><small>@{user.username}</small></div></div></div>
@@ -219,8 +220,8 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
                 <div className="profile-showcase-title">
                   <strong className={`font-${chatFont}`}>{name || user.name}</strong>
                   <VerifiedBadge user={user} size={14} />
+                  <span className={`role-chip ${academyRole}`}>{t(academyRole === 'admin' ? 'roleAdmin' : academyRole === 'mentor' ? 'roleMentor' : academyRole === 'worker' ? 'roleWorker' : 'roleStudent')}</span>
                   {isPro && <span className={`pro-flex-pill tier-${user.aura?.tier ?? 'ember'}`}>{user.aura?.tier === 'nova' ? <Crown size={11} /> : <Sparkles size={11} />}{user.aura?.tier === 'nova' ? 'NOVA MAX' : `ORBIT+ ${user.aura?.tier.toUpperCase()}`}</span>}
-                  {adminOn && <span className="admin-tag">{t('admin')}</span>}
                 </div>
                 <small>@{user.username} · {user.sparks.toLocaleString(lang)} {t('sparks')} · {t('orbitXp')} {computeOrbitXP(user).xp}</small>
                 <div className="profile-showcase-pills">
@@ -350,7 +351,9 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
 
         <section className="settings-section" id="data"><div className="settings-section-head"><span className="section-index">05</span><div><h2>{t('dataTools')}</h2><p>{t('storage')}: {storageText} / {storageLimitText}</p><small>{t(db.usesIndexedDB() ? 'storageExpandedHelp' : 'storageFallbackHelp')}</small></div></div>
           <div className="data-actions">
-            <div className="data-action-row"><span className="data-action-icon"><Icon name="shield" size={17} /></span><div><b>{t('adminTitle')}</b><p>{t('adminSub')}</p></div><div className="admin-toggle-actions">{adminOn && <button className="btn btn-primary btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'admin' }))}>{t('admin')}</button>}<button className="btn btn-outline btn-small" onClick={() => { const next = toggleSelfAdminPreview(user.id); if (next) window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'admin' })); }}>{adminOn ? t('adminDisablePreview') : t('adminEnablePreview')}</button></div></div>
+            {(adminOn || !user.serverBacked) && (
+              <div className="data-action-row"><span className="data-action-icon"><Icon name="shield" size={17} /></span><div><b>{t('adminTitle')}</b><p>{t('adminSub')}</p></div><div className="admin-toggle-actions">{adminOn && <button className="btn btn-primary btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'admin' }))}>{t('admin')}</button>}{!user.serverBacked && <button className="btn btn-outline btn-small" onClick={() => { const next = toggleSelfAdminPreview(user.id); if (next) window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'admin' })); }}>{adminOn ? t('adminDisablePreview') : t('adminEnablePreview')}</button>}</div></div>
+            )}
             <div className="data-action-row"><span className="data-action-icon"><Icon name="download" size={17} /></span><div><b>{t('exportData')}</b><p>{t('privacyDemo')}</p></div><button className="btn btn-outline btn-small" onClick={exportBackup}>{t('exportData')}</button></div>
             <div className="data-action-row"><span className="data-action-icon"><Icon name="upload" size={17} /></span><div><b>{t('importData')}</b><p>{t('backupError')}</p></div><input hidden ref={importRef} type="file" accept=".json,application/json" onChange={importBackup} /><button className="btn btn-outline btn-small" onClick={() => importRef.current?.click()}>{t('importData')}</button></div>
             <div className="data-action-row reset-row"><span className="data-action-icon"><Icon name="trash" size={17} /></span><div><b>{t('wipeData')}</b><p>{t('resetSub')}</p></div><button className="btn btn-danger-outline btn-small" onClick={() => setResetOpen(true)}>{t('wipeData')}</button></div>

@@ -1,24 +1,59 @@
 import { db } from './db';
 import { AppError } from './errors';
 import { saveCosmetics } from './cosmetics';
-import { adminRemoteDeleteUser, adminRemoteGiftListing, adminRemoteGrantAura, adminRemoteGrantSparks, adminRemoteSetHubLocked, adminRemoteSetListingActive, adminRemoteSetRole } from './cloud';
-import type { AuraTier, DB, ID, Listing, User } from './types';
+import { adminRemoteDeleteUser, adminRemoteGiftListing, adminRemoteGrantAura, adminRemoteGrantSparks, adminRemoteSetHubLocked, adminRemoteSetListingActive, adminRemoteSetRole, mentorRemoteAwardBadge } from './cloud';
+import type { AcademyRole, AuraTier, DB, ID, Listing, User } from './types';
+
+export function normalizeAcademyRole(user?: Pick<User, 'role' | 'isAdmin'> | null): AcademyRole {
+  if (!user) return 'student';
+  if (user.isAdmin || user.role === 'admin') return 'admin';
+  if (user.role === 'mentor' || user.role === 'mod') return 'mentor';
+  if (user.role === 'worker') return 'worker';
+  return 'student';
+}
 
 export function isAdminUser(user?: User | null): boolean {
   if (!user) return false;
-  if (user.isAdmin) return true;
+  if (user.isAdmin || user.role === 'admin') return true;
   if (!user.serverBacked && user.id === 'demo_explorer') return true;
   return false;
+}
+
+export function isMentorUser(user?: User | null): boolean {
+  return normalizeAcademyRole(user) === 'mentor';
+}
+
+export function isWorkerUser(user?: User | null): boolean {
+  return normalizeAcademyRole(user) === 'worker';
+}
+
+export function canCreateBadges(user?: User | null): boolean {
+  if (!user) return false;
+  if (!user.serverBacked) return true;
+  const role = normalizeAcademyRole(user);
+  return role === 'admin' || role === 'mentor' || role === 'worker';
+}
+
+export function canAwardBadges(user?: User | null): boolean {
+  if (!user) return false;
+  const role = normalizeAcademyRole(user);
+  return role === 'admin' || role === 'mentor';
+}
+
+export function canUseSocialFeatures(user?: User | null): boolean {
+  if (!user) return false;
+  return !isWorkerUser(user);
 }
 
 export function toggleSelfAdminPreview(userId: ID): boolean {
   let next = false;
   db.transaction((d) => {
     const user = d.users[userId];
-    if (!user) throw new AppError('err.notMember');
+    if (!user || user.serverBacked) throw new AppError('err.notMember');
     next = !user.isAdmin;
     user.isAdmin = next;
-    saveCosmetics(userId, { isAdmin: next });
+    user.role = next ? 'admin' : 'student';
+    saveCosmetics(userId, { isAdmin: next, role: user.role });
   });
   return next;
 }
@@ -104,20 +139,47 @@ export function adminToggleSuspended(actorId: ID, targetUserId: ID): boolean {
   return suspended;
 }
 
-export async function adminSetUserRole(actorId: ID, targetUserId: ID, role: 'member' | 'mod' | 'admin'): Promise<void> {
+export async function awardBadgeToUser(actorId: ID, targetUserId: ID, listingId: ID): Promise<void> {
+  const state = db.get();
+  const actor = state.users[actorId];
+  const target = state.users[targetUserId];
+  const listing = state.listings[listingId];
+  if (!canAwardBadges(actor) || !target || !listing || listing.kind !== 'badge' || listing.removed || actorId === targetUserId) {
+    throw new AppError('err.notMember');
+  }
+  if (!isAdminUser(actor) && listing.sellerId !== actorId) {
+    throw new AppError('err.notMember');
+  }
+  if (actor.serverBacked && target.serverBacked && listing.remote) {
+    await mentorRemoteAwardBadge(targetUserId, listingId);
+    return;
+  }
+  db.transaction((d) => {
+    const recipient = d.users[targetUserId];
+    const item = d.listings[listingId] as Listing | undefined;
+    if (!recipient || !item || item.removed || recipient.inventory.includes(listingId)) throw new AppError('alreadyOwned');
+    recipient.inventory.push(listingId);
+    recipient.giftsReceived = [...(recipient.giftsReceived ?? []), listingId].slice(-200);
+    recipient.giftsReceivedCount = (recipient.giftsReceivedCount ?? 0) + 1;
+    recipient.giftRecords = [{ listingId, listingName: item.name, listingKind: item.kind, fromId: actorId, fromUsername: actor.username, fromName: actor.name, at: Date.now() }, ...(recipient.giftRecords ?? [])].slice(0, 60);
+  });
+}
+
+export async function adminSetUserRole(actorId: ID, targetUserId: ID, role: AcademyRole | 'member' | 'mod'): Promise<void> {
   const state = db.get();
   const actor = state.users[actorId];
   const target = state.users[targetUserId];
   if (!isAdminUser(actor) || !target || target.id === actorId) throw new AppError('err.notMember');
+  const normalized: AcademyRole = role === 'member' ? 'student' : role === 'mod' ? 'mentor' : role;
   if (actor.serverBacked && target.serverBacked) {
-    await adminRemoteSetRole(targetUserId, role);
+    await adminRemoteSetRole(targetUserId, normalized);
   }
   db.transaction((d) => {
     const u = d.users[targetUserId];
     if (!u) throw new AppError('err.notMember');
-    u.role = role;
-    u.isAdmin = role === 'admin';
-    saveCosmetics(targetUserId, { role, isAdmin: u.isAdmin });
+    u.role = normalized;
+    u.isAdmin = normalized === 'admin';
+    saveCosmetics(targetUserId, { role: normalized, isAdmin: u.isAdmin });
   });
 }
 

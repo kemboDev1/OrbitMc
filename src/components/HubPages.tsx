@@ -3,6 +3,7 @@ import { Check, Copy, Link2, Sparkles, User as UserIcon } from 'lucide-react';
 import type { DB, Hub, Role, User } from '../data/types';
 import { HUB_TEMPLATES, addRoom, joinHub, kickHubMember, makeHub, removeRoom, setHubMemberRole, updateHub, updateRoom, type HubTemplateKey } from '../data/hubs';
 import { useChatControls } from '../data/chatControls';
+import { isWorkerUser, normalizeAcademyRole } from '../data/admin';
 import { computeOrbitXP, hasAura } from '../data/market';
 import { fmtShort } from '../lib/util';
 import { useI18n } from '../i18n';
@@ -281,12 +282,14 @@ export function PeoplePage({ db, user, onChat }: { db: DB; user: User; onChat: (
     {others.length ? <div className="people-list">{others.map((p) => {
       const xp = computeOrbitXP(p);
       const displayName = chatControls.nicknames?.[p.id] || p.name;
+      const role = normalizeAcademyRole(p);
+      const targetIsWorker = isWorkerUser(p);
       return (
         <div key={p.id} className="person-card">
-          <button type="button" className="person-card-profile-hit" onClick={() => onChat(p.id)} title={t('dmFrom')}>
+          <button type="button" className="person-card-profile-hit" onClick={() => targetIsWorker ? window.dispatchEvent(new CustomEvent('sado:profile', { detail: p.id })) : onChat(p.id)} title={targetIsWorker ? t('profile') : t('dmFrom')}>
             <Avatar user={p} size="lg" showStatus />
             <div className="person-card-info">
-              <h3>{displayName}<VerifiedBadge user={p} size={14} /><span className="pill-mini">Lv.{xp.level}</span></h3>
+              <h3>{displayName}<VerifiedBadge user={p} size={14} /><span className={`role-chip ${role}`}>{t(role === 'admin' ? 'roleAdmin' : role === 'mentor' ? 'roleMentor' : role === 'worker' ? 'roleWorker' : 'roleStudent')}</span><span className="pill-mini">Lv.{xp.level}</span></h3>
               <small>@{p.username} · {t('orbitXp')} {xp.xp}</small>
               <p>{p.statusText || p.bio || t('welcomeSub')}</p>
             </div>
@@ -294,7 +297,7 @@ export function PeoplePage({ db, user, onChat }: { db: DB; user: User; onChat: (
           <span className="person-presence"><i className={`status-mini status-${p.presence}`} />{t(p.presence)}</span>
           <div className="person-card-actions">
             <button type="button" className="btn btn-outline btn-small" title={t('profile')} aria-label={t('profile')} onClick={() => window.dispatchEvent(new CustomEvent('sado:profile', { detail: p.id }))}><UserIcon size={14} /></button>
-            <button type="button" className="btn btn-primary btn-small" title={t('dmFrom')} aria-label={t('dmFrom')} onClick={() => onChat(p.id)}><Icon name="chat" size={14} /></button>
+            {!targetIsWorker && <button type="button" className="btn btn-primary btn-small" title={t('dmFrom')} aria-label={t('dmFrom')} onClick={() => onChat(p.id)}><Icon name="chat" size={14} /></button>}
           </div>
         </div>
       );

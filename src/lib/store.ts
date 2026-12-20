@@ -155,7 +155,6 @@ export function createStore<T>(initial: T, key?: string, valid?: (v: unknown) =>
           writeQueue = writeQueue.then(() => writeValue(database!, key, snapshot)).then(() => {
             persistError = null;
             if (broadcastSubscription) channel?.postMessage('changed');
-            subs.forEach((fn) => fn());
           }).catch((error: unknown) => {
             persistError = error instanceof Error ? error.message : 'Browser storage is full.';
             subs.forEach((fn) => fn());

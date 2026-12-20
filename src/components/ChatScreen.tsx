@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { BellOff, Camera, Clock, Crown, Mic, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pause, Play, Smile, Sparkles, Square, Trash2, Video, X } from 'lucide-react';
 import type { DB, Message, User } from '../data/types';
@@ -38,7 +38,7 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
-function AudioBubble({ src }: { src: string }) {
+const AudioBubble = memo(function AudioBubble({ src }: { src: string }) {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -94,7 +94,7 @@ function AudioBubble({ src }: { src: string }) {
       />
     </div>
   );
-}
+});
 
 export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, onOpenList }: {
   db: DB; user: User; channel: string | null; setChannel: (id: string) => void; onStartChat: () => void; onOpenList?: () => void;
@@ -176,7 +176,11 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const activeRoom = activeHub?.rooms.find((r) => r.id === channel);
   const allMessages = channel ? data.msgs[channel] ?? [] : [];
   const clearMark = channel && dm ? hiddenBefore(user.id, channel) : 0;
-  const messages = allMessages.filter((message) => message.ts > clearMark && !isMessageHidden(user.id, message.ch, message.id));
+  const messages = useMemo(
+    () => allMessages.filter((message) => message.ts > clearMark && !isMessageHidden(user.id, message.ch, message.id)),
+    [allMessages, clearMark, user.id, chatControls.hiddenMessages],
+  );
+  const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const remoteDM = !!dm && dm[0] !== dm[1] && dm.every((id) => data.users[id]?.serverBacked);
   const remoteHub = !!activeHub?.remote;
   const remoteHistory = remoteDM || remoteHub;
@@ -188,7 +192,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
   const directLayout = dm && dm[0] !== dm[1];
   const people = useMemo(() => activeHub ? Object.keys(activeHub.members).map((id) => data.users[id]).filter(Boolean) : [], [activeHub, data.users]);
   const messageLayout = pref.layout === 'auto' ? (directLayout ? 'bubbles' : 'stream') : pref.layout;
-  const pinned = messages.filter((m) => m.pinned);
+  const pinned = useMemo(() => messages.filter((m) => m.pinned), [messages]);
   const blockedConversation = !!dm && otherId !== user.id && chatControls.blocked.includes(otherId);
   const muteUntil = dm && otherId !== user.id ? getMuteUntil(user.id, otherId) : 0;
   const mutedConversation = muteUntil !== 0;
@@ -718,8 +722,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
     catch (error) { report(error); }
   };
 
-  const replyTargetMsg = reply ? messages.find((m) => m.id === reply) : undefined;
-  const ownedStickerPacks = useMemo(() => Object.values(data.listings).filter((l) => !l.removed && l.kind === 'stickers' && (user.inventory.includes(l.id) || l.sellerId === user.id) && l.stickers?.length), [data.listings, user.inventory, user.id]);
+  const replyTargetMsg = reply ? messageById.get(reply) : undefined;
 
   if (!channel) return <div className="empty-conversation"><div className="empty-art"><span /><span /><span /><Icon name="chat" size={27} /></div><h2>{t('quiet')}</h2><p>{t('quietSub')}</p><div className="empty-actions">{onOpenList && <button className="btn btn-outline mobile-only-btn" onClick={onOpenList}><Icon name="menu" size={16} />{t('backToChats')}</button>}<button className="btn btn-primary" onClick={onStartChat}><Icon name="plus" size={16} />{t('startDM')}</button></div></div>;
 
@@ -793,7 +796,7 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
           const previous = messages[index - 1];
           const grouped = previous && previous.by === msg.by && msg.ts - previous.ts < 5 * 60_000;
           const isMine = msg.by === user.id;
-          const replyMessage = msg.reply ? messages.find((m) => m.id === msg.reply) : undefined;
+          const replyMessage = msg.reply ? messageById.get(msg.reply) : undefined;
           const totalPollVotes = msg.poll ? msg.poll.options.reduce((s, o) => s + o.votes.length, 0) : 0;
           const senderPro = hasAura(person.id);
           const senderTier = senderPro ? person.aura?.tier : undefined;

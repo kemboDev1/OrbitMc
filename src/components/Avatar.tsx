@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Crown, Sparkles } from 'lucide-react';
 import { hueOf, initials } from '../lib/util';
 import { buildGradientCss, frameMotionClass, frameSpeedDuration } from '../lib/gradient';
@@ -5,7 +6,7 @@ import { db } from '../data/db';
 import { hasAura } from '../data/market';
 import type { User } from '../data/types';
 
-export function Avatar({ user, size = 'md', showStatus = false }: { user?: User | null; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; showStatus?: boolean }) {
+export const Avatar = memo(function Avatar({ user, size = 'md', showStatus = false }: { user?: User | null; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; showStatus?: boolean }) {
   if (!user) return <div className={`avatar avatar-${size} avatar-blank`} aria-hidden="true">?</div>;
   const color = user.accent ?? `hsl(${user.hue || hueOf(user.username)} 46% 44%)`;
   const frame = user.frame ? db.get().listings[user.frame]?.frame : undefined;
@@ -38,7 +39,7 @@ export function Avatar({ user, size = 'md', showStatus = false }: { user?: User 
       )}
     </span>
   );
-}
+});
 
 export function AvatarPile({ people, limit = 3 }: { people: User[]; limit?: number }) {
   return <span className="avatar-pile">{people.slice(0, limit).map((u) => <Avatar key={u.id} user={u} size="xs" />)}{people.length > limit && <span className="avatar-pile-more">+{people.length - limit}</span>}</span>;

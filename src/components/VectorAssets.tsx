@@ -1,6 +1,7 @@
 import {
   Rocket, Crown, Zap, Gem, Flame, Star, Orbit, Heart, ShieldCheck,
   Sparkles, Music, Code2, Trophy, Compass, Globe, Terminal, Layers, Users, MessageSquare, Award,
+  GraduationCap, Store,
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { User } from '../data/types';
@@ -67,17 +68,24 @@ export function VectorBadge({ id, size = 'md' }: { id: string; size?: 'sm' | 'md
 export function VerifiedBadge({ user, size = 14 }: { user?: User | null; size?: number }) {
   if (!user) return null;
   const isAdmin = !!user.isAdmin || user.role === 'admin';
-  const isMod = !isAdmin && user.role === 'mod';
-  if (!isAdmin && !isMod) return null;
+  const isMentor = !isAdmin && (user.role === 'mentor' || user.role === 'mod');
+  const isWorker = !isAdmin && !isMentor && user.role === 'worker';
+  if (!isAdmin && !isMentor && !isWorker) return null;
 
-  const variant = isAdmin ? 'admin' : 'mod';
+  const variant = isAdmin ? 'admin' : isMentor ? 'mentor' : 'worker';
   const tip = isAdmin
     ? 'Verified Admin — Platform administrator & security operator'
-    : 'Verified Moderator — Community & Hub safety moderator';
+    : isMentor
+      ? 'Verified Mentor — IT Academy instructor & badge creator'
+      : 'Shop Worker — Official asset creator for Orbit Shop';
 
   return (
     <span className={`vbadge-verified vbadge-${variant}`} title={tip} data-tip={tip} aria-label={tip}>
-      {isAdmin ? <ShieldCheck size={size - 3} strokeWidth={2.4} /> : isMod ? <Star size={size - 3} strokeWidth={2.4} /> : <Crown size={size - 3} strokeWidth={2.4} />}
+      {isAdmin
+        ? <ShieldCheck size={size - 3} strokeWidth={2.4} />
+        : isMentor
+          ? <GraduationCap size={size - 3} strokeWidth={2.3} />
+          : <Store size={size - 3} strokeWidth={2.2} />}
     </span>
   );
 }

@@ -7,7 +7,7 @@ import { chronologicalRemoteHistory } from '../src/data/cloud';
 import { clearHistory, deleteConversation, getDisplayName, getMuteUntil, hiddenBefore, hideMessage, isBlocked, isMessageHidden, isMuted, replaceRemoteBlocks, restoreHistory, setBlocked, setCustomNickname, setMuted, setMutedFor } from '../src/data/chatControls';
 import { AppError } from '../src/data/errors';
 import { addRoom, joinInvite, kickHubMember, leaveHub, makeHub, setHubMemberRole, updateHub, updateRoom } from '../src/data/hubs';
-import { adminAdjustSparks, adminGrantAura, adminToggleListingFeatured, adminToggleSuspended, getWorkspaceStats, isAdminUser } from '../src/data/admin';
+import { adminAdjustSparks, adminGrantAura, adminSetUserRole, adminToggleListingFeatured, adminToggleSuspended, awardBadgeToUser, canAwardBadges, canCreateBadges, getWorkspaceStats, isAdminUser, isMentorUser, isWorkerUser, normalizeAcademyRole, toggleSelfAdminPreview } from '../src/data/admin';
 import { buyListing, cancelAura, claimDaily, computeOrbitXP, createListing, equipListing, getListingFavoriteCount, giftListing, hasAura, subscribeAura, toggleFavoriteListing } from '../src/data/market';
 import { updateProFlex, updateProfile } from '../src/data/profile';
 import { SPARKS_PACKS, startCheckout } from '../src/data/billing';
@@ -287,4 +287,68 @@ test('commercial billing packs, white-label config, and Storage media URLs valid
 
   await updateProfile(demo.id, { name: demo.name, bio: demo.bio, banner: 'grad:aurora' });
   assert.equal(db.get().users[demo.id].banner, 'grad:aurora');
+});
+
+test('academy roles enforce worker isolation, badge permissions, and block server-backed admin preview', async () => {
+  db.wipe();
+  const demo = enterDemoWorkspace();
+  const student = addUser('stu_1', 'student_one');
+  const mentor = addUser('men_1', 'mentor_one');
+  const worker = addUser('wrk_1', 'worker_one');
+
+  await adminSetUserRole(demo.id, student.id, 'student');
+  await adminSetUserRole(demo.id, mentor.id, 'mentor');
+  await adminSetUserRole(demo.id, worker.id, 'worker');
+
+  const cur = db.get().users;
+  assert.equal(normalizeAcademyRole(cur[student.id]), 'student');
+  assert.equal(isMentorUser(cur[mentor.id]), true);
+  assert.equal(isWorkerUser(cur[worker.id]), true);
+
+  assert.equal(canAwardBadges(cur[mentor.id]), true);
+  assert.equal(canAwardBadges(cur[worker.id]), false);
+  assert.equal(canAwardBadges(cur[student.id]), false);
+
+  // Worker cannot start DM or create/join hubs
+  assert.throws(() => startDM(worker.id, student.id), isError('err.workerRestricted'));
+  assert.throws(() => startDM(student.id, worker.id), isError('err.workerRestricted'));
+  assert.throws(() => makeHub({ userId: worker.id, name: 'Blocked Hub', about: 'No', emoji: '🛠', public: true }), isError('err.workerRestricted'));
+  const hub = await makeHub({ userId: mentor.id, name: 'Backend 101', about: 'Class hub', emoji: '🚀', public: true });
+  assert.throws(() => joinInvite(hub.invite, worker.id), isError('err.workerRestricted'));
+
+  // Worker CAN create shop assets and badges
+  const badge = await createListing({
+    userId: worker.id,
+    kind: 'badge',
+    name: 'Code Master',
+    about: 'Official academy badge for graduates',
+    price: 50,
+    badge: { label: 'CODER', background: '#166534', foreground: '#f0fdf4', border: '#86efac' },
+  });
+  assert.equal(badge.kind, 'badge');
+
+  // Mentor can create and award their own badge to a student
+  const mentorBadge = await createListing({
+    userId: mentor.id,
+    kind: 'badge',
+    name: 'Sprint Winner',
+    about: 'Awarded for finishing the weekly sprint',
+    price: 40,
+    badge: { label: 'SPRINT', background: '#075985', foreground: '#f0f9ff', border: '#7dd3fc' },
+  });
+  await awardBadgeToUser(mentor.id, student.id, mentorBadge.id);
+  assert.ok(db.get().users[student.id].inventory.includes(mentorBadge.id));
+
+  // Server-backed students cannot create official badges or toggle admin preview
+  db.transaction((d) => { d.users[student.id].serverBacked = true; });
+  assert.equal(canCreateBadges(db.get().users[student.id]), false);
+  assert.throws(() => createListing({
+    userId: student.id,
+    kind: 'badge',
+    name: 'Fake Admin',
+    about: 'Attempted spoof',
+    price: 10,
+    badge: { label: 'ADMIN', background: '#000000', foreground: '#ffffff', border: '#ff0000' },
+  }), isError('err.badgeRoleRequired'));
+  assert.throws(() => toggleSelfAdminPreview(student.id), isError('err.notMember'));
 });

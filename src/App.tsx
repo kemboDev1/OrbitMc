@@ -5,7 +5,7 @@ import { db } from './data/db';
 import { session } from './data/session';
 import { watchLoginSession } from './data/security';
 import { REMOTE_WORKSPACE_SYNC_ERROR, restoreSession, signOut } from './data/auth';
-import { isAdminUser } from './data/admin';
+import { isAdminUser, isWorkerUser, normalizeAcademyRole } from './data/admin';
 import { subscribeRemoteWorkspace, syncRemoteBlocks, syncRemoteHubMessages, syncRemoteHubs, syncRemoteMarket } from './data/cloud';
 import { startDM, setPresence } from './data/chat';
 import { AppError } from './data/errors';
@@ -52,6 +52,8 @@ export default function App() {
   const { t } = useI18n();
   const user = currentSession ? data.users[currentSession.userId] : undefined;
   const adminVisible = isAdminUser(user);
+  const workerOnly = isWorkerUser(user);
+  const userRole = normalizeAcademyRole(user);
   const [view, setView] = useState<View>('chats');
   const [folder, setFolder] = useState<ChatFolder>('all');
   const [mobileListOpen, setMobileListOpen] = useState(false);
@@ -69,6 +71,7 @@ export default function App() {
   const [restoreError, setRestoreError] = useState('');
 
   const navItems: { key: View; icon: IconName }[] = useMemo(() => {
+    if (workerOnly) return [{ key: 'bazaar', icon: 'market' }];
     const base: { key: View; icon: IconName }[] = [
       { key: 'chats', icon: 'chat' },
       { key: 'hubs', icon: 'grid' },
@@ -78,7 +81,32 @@ export default function App() {
     ];
     if (adminVisible) base.push({ key: 'admin', icon: 'shield' });
     return base;
-  }, [adminVisible]);
+  }, [adminVisible, workerOnly]);
+
+  const mobileNavItems: { key: View; icon: IconName }[] = useMemo(() => {
+    if (workerOnly) return [{ key: 'bazaar', icon: 'market' }];
+    if (adminVisible) {
+      return [
+        { key: 'chats', icon: 'chat' },
+        { key: 'hubs', icon: 'grid' },
+        { key: 'bazaar', icon: 'market' },
+        { key: 'admin', icon: 'shield' },
+      ];
+    }
+    return [
+      { key: 'chats', icon: 'chat' },
+      { key: 'hubs', icon: 'grid' },
+      { key: 'bazaar', icon: 'market' },
+      { key: 'people', icon: 'people' },
+    ];
+  }, [adminVisible, workerOnly]);
+
+  useEffect(() => {
+    if (workerOnly && view !== 'bazaar' && view !== 'settings') {
+      setView('bazaar');
+      setMobileListOpen(false);
+    }
+  }, [workerOnly, view]);
 
   useEffect(() => { registerServiceWorker(); }, []);
   useEffect(() => {
@@ -100,8 +128,13 @@ export default function App() {
       console.error('Realtime sync failed', error);
       tell(t('err.backendUnavailable'), 'bad');
     });
+    let lastRefresh = 0;
     const refreshBlocks = () => {
-      if (document.visibilityState === 'visible') void Promise.all([syncRemoteBlocks(user.id), syncRemoteMarket(user.id), syncRemoteHubs(user.id).then(() => syncRemoteHubMessages(user.id))]).catch(() => tell(t('err.backendUnavailable'), 'bad'));
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastRefresh < 3000) return;
+      lastRefresh = now;
+      void Promise.all([syncRemoteBlocks(user.id), syncRemoteMarket(user.id), syncRemoteHubs(user.id).then(() => syncRemoteHubMessages(user.id))]).catch(() => tell(t('err.backendUnavailable'), 'bad'));
     };
     window.addEventListener('focus', refreshBlocks);
     document.addEventListener('visibilitychange', refreshBlocks);
@@ -161,7 +194,12 @@ export default function App() {
     if (!user) return;
     const handleProfile = (e: Event) => setProfileTarget((e as CustomEvent<string>).detail);
     const handleInvite = (e: Event) => { setInviteValue((e as CustomEvent<string>).detail ?? ''); setInviteOpen(true); };
-    const handleNav = (e: Event) => { setView((e as CustomEvent<View>).detail); setMobileListOpen(false); };
+    const handleNav = (e: Event) => {
+      const target = (e as CustomEvent<View>).detail;
+      if (workerOnly && target !== 'bazaar' && target !== 'settings') return;
+      setView(target);
+      setMobileListOpen(false);
+    };
     window.addEventListener('sado:profile', handleProfile);
     window.addEventListener('sado:invite', handleInvite);
     window.addEventListener('orbit:nav', handleNav);
@@ -176,7 +214,7 @@ export default function App() {
     };
   }, [user?.id]);
 
-  const contacts = useMemo(() => Object.values(data.users).filter((p) => (p.serverBacked || (!p.bot && p.id !== 'orbit-studio')) && p.id !== user?.id && !chatControls.blocked.includes(p.id)).sort((a, b) => Number(b.presence === 'online') - Number(a.presence === 'online')), [data.users, user?.id, chatControls.blocked]);
+  const contacts = useMemo(() => Object.values(data.users).filter((p) => (p.serverBacked || (!p.bot && p.id !== 'orbit-studio')) && p.id !== user?.id && !isWorkerUser(p) && !chatControls.blocked.includes(p.id)).sort((a, b) => Number(b.presence === 'online') - Number(a.presence === 'online')), [data.users, user?.id, chatControls.blocked]);
   const recentDms = useMemo(() => (data.dms[user?.id ?? ''] ?? []).map((id) => {
     const [a, b] = id.split(':').slice(1);
     const otherId = a === user?.id ? b : a;
@@ -200,6 +238,10 @@ export default function App() {
   } as React.CSSProperties;
 
   const toView = (next: View) => {
+    if (workerOnly && next !== 'bazaar' && next !== 'settings') {
+      tell(t('workerModeNote'), 'info');
+      return;
+    }
     if (next === 'chats' && view === 'chats') {
       setMobileListOpen((v) => !v);
     } else {
@@ -216,6 +258,7 @@ export default function App() {
 
   const pickUser = (person: User) => {
     if (!user) return;
+    if (workerOnly || isWorkerUser(person)) { tell(t('workerModeNote'), 'info'); return; }
     if (chatControls.blocked.includes(person.id)) { tell(t('blockedConversationSub'), 'info'); return; }
     const next = startDM(user.id, person.id);
     setChannel(next);
@@ -304,8 +347,8 @@ export default function App() {
             <button className="side-user-chip" onClick={() => { setStatusDraft(user.statusText); setProfileMenu((v) => !v); }} aria-label={t('profile')}><Avatar user={user} size="xs" showStatus /></button>
           </div>
         </div>
-        <button className="side-search-button" onClick={() => window.dispatchEvent(new CustomEvent('sado:search', { detail: {} }))} aria-label={t('openSearch')} title={t('openSearch')}><Icon name="search" size={16} /><span>{t('search')}</span><kbd>⌘K</kbd></button>
-        <div className="folder-tabs" role="tablist" aria-label={t('folders')}>
+        {!workerOnly && <button className="side-search-button" onClick={() => window.dispatchEvent(new CustomEvent('sado:search', { detail: {} }))} aria-label={t('openSearch')} title={t('openSearch')}><Icon name="search" size={16} /><span>{t('search')}</span><kbd>⌘K</kbd></button>}
+        {!workerOnly && <div className="folder-tabs" role="tablist" aria-label={t('folders')}>
           {([
             { id: 'all', label: t('allChats') },
             { id: 'direct', label: t('directSection').split(' ')[0] },
@@ -316,13 +359,15 @@ export default function App() {
               {tab.label}{tab.id === 'unread' && unreadCount > 0 && <span className="folder-badge">{unreadCount}</span>}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       <div className="side-scroll">
         <section className="side-primary-links">{navItems.map((item) => nav(item))}</section>
 
-        {folder !== 'hubs' && <section className="side-list-section">
+        {workerOnly && <div className="worker-side-notice"><b>{t('roleWorker')}</b><p>{t('workerModeNote')}</p></div>}
+
+        {!workerOnly && folder !== 'hubs' && <section className="side-list-section">
           <div className="side-section-title"><span>{t('directSection')}</span><button aria-label={t('newMessage')} title={t('newMessage')} onClick={() => setNewChatOpen(true)}><Icon name="plus" size={15} /></button></div>
           {visibleDms.map((item) => item.person && <button className={`dm-list-row ${channel === item.id && view === 'chats' ? 'selected' : ''}`} key={item.id} onClick={() => { setChannel(item.id); setView('chats'); setMobileListOpen(false); }}>
             <Avatar user={item.person} size="sm" showStatus />
@@ -333,7 +378,7 @@ export default function App() {
           {visibleDms.length === 0 && <button className="side-empty-link" onClick={() => setNewChatOpen(true)}>{t('noChats')} <Icon name="plus" size={14} /></button>}
         </section>}
 
-        {folder !== 'direct' && <section className="side-list-section">
+        {!workerOnly && folder !== 'direct' && <section className="side-list-section">
           <div className="side-section-title"><span>{t('yourHubs')}</span><button aria-label={t('createHub')} title={t('createHub')} onClick={newHub}><Icon name="plus" size={15} /></button></div>
           {visibleHubs.map((h) => {
             const active = !direct && channel && h.rooms.some((r) => r.id === channel);
@@ -350,7 +395,7 @@ export default function App() {
           {visibleHubs.length === 0 && <button className="side-empty-link" onClick={() => toView('hubs')}>{t('noHubs')} <Icon name="arrowUpRight" size={13} /></button>}
         </section>}
 
-        <button className="invite-side-card" onClick={() => { setInviteValue(''); setInviteOpen(true); }}><span className="invite-icon"><Icon name="spark" size={16} /></span><span><b>{t('invite')}</b><small>{t('discoverHubs')}</small></span><Icon name="arrowUpRight" size={15} /></button>
+        {!workerOnly && <button className="invite-side-card" onClick={() => { setInviteValue(''); setInviteOpen(true); }}><span className="invite-icon"><Icon name="spark" size={16} /></span><span><b>{t('invite')}</b><small>{t('discoverHubs')}</small></span><Icon name="arrowUpRight" size={15} /></button>}
       </div>
       <div className="side-local-note"><span className="local-indicator" /><span>{user.serverBacked ? t('demoNote') : t('demoModeBadge').split('—')[0]}</span></div>
     </aside>
@@ -359,32 +404,32 @@ export default function App() {
       <div className="view-stage" key={view}>
         <RouteChunkBoundary key={view} message={t('err.generic')} actionLabel={t('reloadApp')}>
           <Suspense fallback={<div className="app-route-loading" role="status">{t('loading')}</div>}>
-            {view === 'chats' && <ChatScreen db={data} user={user} channel={channel} setChannel={setChannel} onStartChat={() => setNewChatOpen(true)} onOpenList={() => setMobileListOpen(true)} />}
-            {view === 'hubs' && <HubPage db={data} user={user} onOpen={openHub} onCreate={newHub} />}
-            {view === 'people' && <PeoplePage db={data} user={user} onChat={(id) => pickUser(data.users[id])} />}
-            {view === 'bazaar' && <BazaarPage db={data} user={user} />}
-            {view === 'aura' && <AuraPage user={user} />}
+            {!workerOnly && view === 'chats' && <ChatScreen db={data} user={user} channel={channel} setChannel={setChannel} onStartChat={() => setNewChatOpen(true)} onOpenList={() => setMobileListOpen(true)} />}
+            {!workerOnly && view === 'hubs' && <HubPage db={data} user={user} onOpen={openHub} onCreate={newHub} />}
+            {!workerOnly && view === 'people' && <PeoplePage db={data} user={user} onChat={(id) => pickUser(data.users[id])} />}
+            {(view === 'bazaar' || (workerOnly && view !== 'settings')) && <BazaarPage db={data} user={user} />}
+            {!workerOnly && view === 'aura' && <AuraPage user={user} />}
             {view === 'settings' && <SettingsPage user={user} onSignedOut={markSignedOut} />}
-            {view === 'admin' && <AdminPage db={data} user={user} onOpenHub={openHub} />}
-            {view === 'studio' && <StudioView user={user} db={data} onBackToShop={() => toView('bazaar')} />}
+            {!workerOnly && view === 'admin' && <AdminPage db={data} user={user} onOpenHub={openHub} />}
+            {!workerOnly && view === 'studio' && <StudioView user={user} db={data} onBackToShop={() => toView('bazaar')} />}
           </Suspense>
         </RouteChunkBoundary>
       </div>
       <nav className="mobile-nav" aria-label={t('brand')}>
-        {navItems.slice(0, 5).map((item) => (
+        {mobileNavItems.map((item) => (
           <button key={item.key} className={view === item.key ? 'active' : ''} aria-label={t(item.key)} onClick={() => toView(item.key)}>
             <span className="nav-icon"><Icon name={item.icon} size={19} />{item.key === 'chats' && unreadCount > 0 && <i className="nav-unread" />}</span>
             <span>{t(item.key)}</span>
           </button>
         ))}
-        <button className={view === 'settings' || view === 'admin' ? 'active' : ''} onClick={() => toView('settings')} aria-label={t('settings')}>
+        <button className={view === 'settings' ? 'active' : ''} onClick={() => toView('settings')} aria-label={t('settings')}>
           <Icon name="gear" size={19} />
           <span>{t('settings')}</span>
         </button>
       </nav>
     </main>
 
-    {profileMenu && <><button className="menu-dismiss" aria-label={t('cancel')} onClick={() => setProfileMenu(false)} /><div className="account-popover"><div className="account-popover-head"><Avatar user={user} size="md" /><span><b>{user.name}</b><small>@{user.username}</small></span><span className="account-plan">{userIsPro ? <Icon name="spark" size={12} /> : null}{userIsPro ? user.aura?.tier.toUpperCase() : t('auraFree')}</span></div><div className="status-editor"><label className="field-label">{t('setStatus')}<input className="field-input" value={statusDraft} maxLength={60} placeholder={t('statusPlaceholder')} onChange={(e) => setStatusDraft(e.target.value)} /></label><div><button className="text-action" disabled={presenceBusy} onClick={() => { void Promise.resolve(setPresence(user.id, user.presence, statusDraft)).then(() => tell(t('statusSaved'), 'good')).catch(report); }}>{t('applyStatus')}</button><button className="text-action" disabled={presenceBusy} onClick={() => { setStatusDraft(''); void Promise.resolve(setPresence(user.id, user.presence, '')).then(() => tell(t('statusSaved'), 'good')).catch(report); }}>{t('clearStatus')}</button></div></div><div className="presence-picker"><span>{t('setPresence')}</span>{(['online', 'idle', 'dnd', 'offline'] as User['presence'][]).map((p) => <button key={p} className={user.presence === p ? 'active' : ''} disabled={presenceBusy} onClick={() => { void changePresence(p); }}><i className={`status-mini status-${p}`} />{t(p)}{user.presence === p && <Icon name="check" size={13} />}</button>)}</div><div className="account-popover-links"><button onClick={() => { setProfileMenu(false); setProfileTarget(user.id); }}><Icon name="people" size={15} />{t('myProfile')}</button><button onClick={() => { setProfileMenu(false); toView('settings'); }}><Icon name="gear" size={15} />{t('settings')}</button><button onClick={() => { setProfileMenu(false); toView('aura'); }}><Icon name="spark" size={15} />{t('aura')}</button>{userIsPro && <button onClick={() => { setProfileMenu(false); if (STUDIO_URL) { window.open(studioHref, '_blank', 'noopener,noreferrer'); } else { toView('studio'); } }}><ExternalLink size={15} />{t('studioPlatform')}</button>}{adminVisible && <button onClick={() => { setProfileMenu(false); toView('admin'); }}><Icon name="shield" size={15} />{t('admin')}</button>}<button className="signout-action" onClick={() => { void signOutNow(); }}><Icon name="back" size={15} />{t('signOut')}</button></div></div></>}
+    {profileMenu && <><button className="menu-dismiss" aria-label={t('cancel')} onClick={() => setProfileMenu(false)} /><div className="account-popover"><div className="account-popover-head"><Avatar user={user} size="md" /><span><b>{user.name}</b><small>@{user.username}</small></span><span className={`role-chip ${userRole}`}>{t(userRole === 'admin' ? 'roleAdmin' : userRole === 'mentor' ? 'roleMentor' : userRole === 'worker' ? 'roleWorker' : 'roleStudent')}</span></div><div className="status-editor"><label className="field-label">{t('setStatus')}<input className="field-input" value={statusDraft} maxLength={60} placeholder={t('statusPlaceholder')} onChange={(e) => setStatusDraft(e.target.value)} /></label><div><button className="text-action" disabled={presenceBusy} onClick={() => { void Promise.resolve(setPresence(user.id, user.presence, statusDraft)).then(() => tell(t('statusSaved'), 'good')).catch(report); }}>{t('applyStatus')}</button><button className="text-action" disabled={presenceBusy} onClick={() => { setStatusDraft(''); void Promise.resolve(setPresence(user.id, user.presence, '')).then(() => tell(t('statusSaved'), 'good')).catch(report); }}>{t('clearStatus')}</button></div></div><div className="presence-picker"><span>{t('setPresence')}</span>{(['online', 'idle', 'dnd', 'offline'] as User['presence'][]).map((p) => <button key={p} className={user.presence === p ? 'active' : ''} disabled={presenceBusy} onClick={() => { void changePresence(p); }}><i className={`status-mini status-${p}`} />{t(p)}{user.presence === p && <Icon name="check" size={13} />}</button>)}</div><div className="account-popover-links"><button onClick={() => { setProfileMenu(false); setProfileTarget(user.id); }}><Icon name="people" size={15} />{t('myProfile')}</button><button onClick={() => { setProfileMenu(false); toView('settings'); }}><Icon name="gear" size={15} />{t('settings')}</button>{!workerOnly && <button onClick={() => { setProfileMenu(false); toView('aura'); }}><Icon name="spark" size={15} />{t('aura')}</button>}{!workerOnly && userIsPro && <button onClick={() => { setProfileMenu(false); if (STUDIO_URL) { window.open(studioHref, '_blank', 'noopener,noreferrer'); } else { toView('studio'); } }}><ExternalLink size={15} />{t('studioPlatform')}</button>}{adminVisible && <button onClick={() => { setProfileMenu(false); toView('admin'); }}><Icon name="shield" size={15} />{t('admin')}</button>}<button className="signout-action" onClick={() => { void signOutNow(); }}><Icon name="back" size={15} />{t('signOut')}</button></div></div></>}
 
     <Modal open={newChatOpen} onClose={() => setNewChatOpen(false)} title={t('newMessage')} subtitle={t('welcomeSub')} size="sm"><div className="new-chat-list"><label className="mini-search"><Icon name="search" size={15} /><input autoFocus placeholder={t('search')} onChange={(e) => { const q = e.target.value.toLowerCase(); document.querySelectorAll<HTMLButtonElement>('.new-chat-contact').forEach((el) => { el.hidden = !el.dataset.search?.includes(q); }); }} /></label>{contacts.map((p) => <button className="new-chat-contact" data-search={`${p.name} ${chatControls.nicknames?.[p.id] ?? ''} ${p.username}`.toLowerCase()} key={p.id} onClick={() => pickUser(p)}><Avatar user={p} size="sm" showStatus /><span><b>{chatControls.nicknames?.[p.id] || p.name}</b><small>@{p.username}</small></span><Icon name="arrowUpRight" size={15} /></button>)}{contacts.length === 0 && <p className="modal-demo-note">{t('noPeople')}</p>}</div></Modal>
 
@@ -395,7 +440,7 @@ export default function App() {
     <SearchModal db={data} user={user} blockedUsers={chatControls.blocked} onSelect={(id) => { setChannel(id); setView('chats'); setMobileListOpen(false); }} />
     <Modal open={!!profileTarget} onClose={() => setProfileTarget(null)} title={profileTarget ? (profileTarget === user.id ? t('profile') : t('userProfileTitle', { name: chatControls.nicknames?.[profileTarget] || data.users[profileTarget]?.name || t('myProfile') })) : t('profile')} subtitle={profileTarget ? `@${data.users[profileTarget]?.username ?? ''}` : ''} size="sm">{profileTarget && data.users[profileTarget] && (() => {
       const targetUser = data.users[profileTarget];
-      return <ProfileExplorerContent target={targetUser} viewer={user} db={data} variant="modal" action={profileTarget === user.id ? <button className="btn btn-outline btn-full" onClick={() => { setProfileTarget(null); toView('settings'); }}><Icon name="edit" size={15} />{t('editProfile')}</button> : <button className="btn btn-primary btn-full" onClick={() => { pickUser(targetUser); setProfileTarget(null); }}><Icon name="chat" size={15} />{t('dmFrom')}</button>} />;
+      return <ProfileExplorerContent target={targetUser} viewer={user} db={data} variant="modal" action={profileTarget === user.id ? <button className="btn btn-outline btn-full" onClick={() => { setProfileTarget(null); toView('settings'); }}><Icon name="edit" size={15} />{t('editProfile')}</button> : (!workerOnly && !isWorkerUser(targetUser)) ? <button className="btn btn-primary btn-full" onClick={() => { pickUser(targetUser); setProfileTarget(null); }}><Icon name="chat" size={15} />{t('dmFrom')}</button> : <div className="worker-profile-note">{t('workerModeNote')}</div>} />;
     })()}</Modal>
     <ToastHost />
   </div>;

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { Play, Video } from 'lucide-react';
 
 function SpoilerSpan({ text }: { text: string }) {
@@ -29,7 +29,7 @@ export function extractYouTubeIds(text: string): string[] {
   return [...ids].slice(0, 2);
 }
 
-export function YouTubeEmbedCard({ videoId }: { videoId: string }) {
+export const YouTubeEmbedCard = memo(function YouTubeEmbedCard({ videoId }: { videoId: string }) {
   const [playing, setPlaying] = useState(false);
   return (
     <div className="yt-embed-card" onClick={(e) => e.stopPropagation()}>
@@ -57,7 +57,7 @@ export function YouTubeEmbedCard({ videoId }: { videoId: string }) {
       </div>
     </div>
   );
-}
+});
 
 const TOKEN_RE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\|\|[^|\n]+\|\||https?:\/\/[^\s<]+|@[a-z0-9_]{2,20})/gi;
 

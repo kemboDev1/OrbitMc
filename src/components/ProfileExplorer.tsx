@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Cake, Calendar, Check, Crown, Edit3, EyeOff, Gift, HelpCircle, RotateCcw, Sparkles, Tag, Trophy } from 'lucide-react';
 import type { DB, GiftRecord, User } from '../data/types';
 import { computeOrbitXP, hasAura } from '../data/market';
+import { normalizeAcademyRole } from '../data/admin';
 import { fetchPublicProfileDetails } from '../data/cloud';
 import { setCustomNickname, useChatControls } from '../data/chatControls';
 import { useI18n } from '../i18n';
@@ -60,6 +61,7 @@ export function ProfileExplorerContent({
   }, [target.id, target.serverBacked]);
 
   const targetPro = hasAura(target.id);
+  const targetRole = normalizeAcademyRole(target);
   const xpInfo = computeOrbitXP(target);
   const showBirthday = !!target.birthday && (isSelf || target.birthdayVisible !== false);
   const bdayToday = showBirthday && isBirthdayToday(target.birthday);
@@ -135,7 +137,7 @@ export function ProfileExplorerContent({
         </form>
       )}
 
-      <p className="profile-handle">@{target.username}{customNick ? ` · ${target.name}` : ''}</p>
+      <p className="profile-handle">@{target.username}{customNick ? ` · ${target.name}` : ''} <span className={`role-chip ${targetRole}`}>{t(targetRole === 'admin' ? 'roleAdmin' : targetRole === 'mentor' ? 'roleMentor' : targetRole === 'worker' ? 'roleWorker' : 'roleStudent')}</span></p>
       {target.bio && <p className="profile-bio-text">{target.bio}</p>}
       {target.statusText && <p className="profile-status">“{target.statusText}”</p>}
 

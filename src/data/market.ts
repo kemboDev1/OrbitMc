@@ -5,6 +5,7 @@ import { AppError } from './errors';
 import type { AuraTier, BadgeData, Listing, ListingKind, ThemeData, FrameData, User } from './types';
 import { claimRemoteDaily, createRemoteListing, purchaseRemoteListing, removeRemoteListing, toggleRemoteMarketFavorite, updateRemoteBadgeListing, updateRemoteProfile } from './cloud';
 import { saveCosmetics } from './cosmetics';
+import { canCreateBadges, isAdminUser, isWorkerUser } from './admin';
 
 export function getAura(user: User) {
   const sub = user.aura;
@@ -154,8 +155,10 @@ export function createListing(input: {
   if (about.length < 3) throw new AppError('err.listingAbout');
   if (!Number.isInteger(input.price) || input.price < 10 || input.price > 9999) throw new AppError('err.listingPrice');
   if (!person) throw new AppError('err.notMember');
+  if (input.kind === 'badge' && !canCreateBadges(person)) throw new AppError('err.badgeRoleRequired');
+  const maxListings = isAdminUser(person) || isWorkerUser(person) ? 50 : LIMITS.listings;
   const userListings = Object.values(db.get().listings).filter((x) => x.sellerId === input.userId && !x.removed).length;
-  if (userListings >= LIMITS.listings) throw new AppError('listingLimit');
+  if (userListings >= maxListings) throw new AppError('listingLimit');
   if (input.kind === 'stickers' && (!input.stickers || input.stickers.length < 6 || input.stickers.length > 12)) throw new AppError('err.stickerCount');
   if (input.kind === 'theme' && (!input.theme || !/^#[\da-f]{6}$/i.test(input.theme.accent))) throw new AppError('err.badText');
   if (input.kind === 'frame') {
@@ -193,8 +196,9 @@ export function createListing(input: {
 export function updateBadgeListing(userId: string, listingId: string, input: { name: string; about: string; price: number; badge: BadgeData }): void | Promise<void> {
   const name = input.name.trim().slice(0, LIMITS.hubName);
   const about = input.about.trim().slice(0, LIMITS.hubAbout);
+  const actor = db.get().users[userId];
   const listing = db.get().listings[listingId];
-  if (!listing || listing.kind !== 'badge' || listing.sellerId !== userId) throw new AppError('err.notMember');
+  if (!listing || listing.kind !== 'badge' || (listing.sellerId !== userId && !isAdminUser(actor))) throw new AppError('err.notMember');
   if (!name) throw new AppError('err.listingName');
   if (about.length < 3) throw new AppError('err.listingAbout');
   if (!Number.isInteger(input.price) || input.price < 10 || input.price > 9999) throw new AppError('err.listingPrice');
@@ -202,7 +206,8 @@ export function updateBadgeListing(userId: string, listingId: string, input: { n
   if (listing.remote) return updateRemoteBadgeListing(userId, listingId, { name, about, price: input.price, badge: input.badge });
   db.transaction((d) => {
     const current = d.listings[listingId];
-    if (!current || current.sellerId !== userId || current.kind !== 'badge') throw new AppError('err.notMember');
+    const currentActor = d.users[userId];
+    if (!current || (current.sellerId !== userId && !isAdminUser(currentActor)) || current.kind !== 'badge') throw new AppError('err.notMember');
     current.name = name;
     current.about = about;
     current.price = input.price;

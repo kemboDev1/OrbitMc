@@ -7,6 +7,7 @@ import type { Message, PollData, User } from './types';
 import { getAura } from './market';
 import { deleteRemoteHubMessage, deleteRemoteMessage, editRemoteHubMessage, editRemoteMessage, fetchOlderRemoteHubMessages, fetchOlderRemoteMessages, insertRemoteHubMessage, insertRemoteMessage, pinRemoteHubMessage, pinRemoteMessage, toggleRemoteHubReaction, toggleRemoteReaction, updateRemoteBlock, updateRemoteProfile, voteRemotePoll } from './cloud';
 import { setBlocked } from './chatControls';
+import { isAdminUser, isMentorUser, isWorkerUser } from './admin';
 
 export function dmId(a: string, b: string): string {
   if (a === b) return `dm:${a}:${a}`;
@@ -20,8 +21,10 @@ export function parseDM(id: string): [string, string] | null {
 }
 
 export function startDM(currentId: string, otherId: string): string {
+  const actor = db.get().users[currentId];
   const person = db.get().users[otherId];
-  if (!person) throw new AppError('err.notMember');
+  if (!person || !actor) throw new AppError('err.notMember');
+  if (isWorkerUser(actor) || isWorkerUser(person)) throw new AppError('err.workerRestricted');
   const id = dmId(currentId, otherId);
   db.transaction((d) => {
     for (const userId of new Set([currentId, otherId])) {
@@ -45,12 +48,14 @@ export function hasAccess(channel: string, userId: string): boolean {
 export function canPostInChannel(channel: string, userId: string): boolean {
   if (!hasAccess(channel, userId)) return false;
   const user = db.get().users[userId];
-  if (user?.suspended) return false;
+  if (user?.suspended || isWorkerUser(user)) return false;
   for (const hub of Object.values(db.get().hubs)) {
     const room = hub.rooms.find((r) => r.id === channel);
     if (room) {
       if (hub.adminLocked) return false;
-      if (room.kind === 'broadcast') return ['owner', 'mod'].includes(hub.members[userId] ?? '');
+      if (room.kind === 'broadcast') {
+        return ['owner', 'mod'].includes(hub.members[userId] ?? '') || isAdminUser(user) || isMentorUser(user);
+      }
       return true;
     }
   }

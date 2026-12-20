@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ExternalLink, Heart, Lock, ShoppingBag, Sparkles } from 'lucide-react';
 import type { DB, Listing, ListingKind, User } from '../data/types';
-import { buyListing, claimDaily, createListing, equipListing, getAura, getListingFavoriteCount, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
+import { buyListing, claimDaily, createListing, equipListing, getAura, giftListing, hasAura, removeListing, toggleFavoriteListing } from '../data/market';
+import { isAdminUser, isWorkerUser } from '../data/admin';
 import { useI18n } from '../i18n';
 import { AppError } from '../data/errors';
 import { AURA, LIMITS, STUDIO_URL } from '../config';
@@ -55,8 +56,25 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
   }, []);
 
   const aura = getAura(user);
+  const workerOnly = isWorkerUser(user);
+  const isAdmin = isAdminUser(user);
   const hasCollectedDaily = dailyCollected(user);
   const all = useMemo(() => Object.values(db.listings).filter((l) => !l.removed), [db.listings]);
+  const favoriteCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    const remoteListings = all.filter((l) => l.remote);
+    for (const l of remoteListings) map.set(l.id, Math.max(0, l.favoriteCount ?? 0));
+    const hasLocal = all.some((l) => !l.remote);
+    if (hasLocal) {
+      for (const u of Object.values(db.users)) {
+        for (const favId of u.favorites ?? []) {
+          if (!map.has(favId)) map.set(favId, (map.get(favId) ?? 0) + 1);
+          else if (!db.listings[favId]?.remote) map.set(favId, (map.get(favId) ?? 0) + 1);
+        }
+      }
+    }
+    return map;
+  }, [all, db.users, db.listings]);
   const myListings = all.filter((l) => l.sellerId === user.id);
   const favIds = user.favorites ?? [];
   const favorites = all.filter((l) => favIds.includes(l.id));
@@ -119,7 +137,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
         <button className="btn btn-primary btn-small" onClick={() => setCreatorOpen(true)}><Icon name="plus" size={15} />{t('makeListing')}</button>
       </div>
     </div>
-    <p className="local-feature-note">{t(user.serverBacked ? 'marketLiveNotice' : 'marketLocalNotice')}</p>
+    <p className="local-feature-note">{workerOnly ? t('workerModeNote') : t(user.serverBacked ? 'marketLiveNotice' : 'marketLocalNotice')}</p>
 
     <div className="studio-platform-card">
       <div className="studio-platform-copy">
@@ -163,7 +181,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
       const listingAbout = lang === 'uz' ? l.aboutUz ?? l.about : lang === 'ru' ? l.aboutRu ?? l.about : l.about;
       const isOwned = user.inventory.includes(l.id) || l.sellerId === user.id;
       const isInUse = user.theme === l.id || user.frame === l.id || user.stickerPack === l.id || user.badge === l.id;
-      const favoriteCount = getListingFavoriteCount(l.id);
+      const favoriteCount = favoriteCounts.get(l.id) ?? 0;
       return <article className="product-card" key={l.id} style={{
         '--product-order': index,
         '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? (l.kind === 'stickers' ? '#252236' : '#f1ded6'),
@@ -212,8 +230,8 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
             {isOwned ? <button className={`btn ${isInUse ? 'btn-secondary' : 'btn-outline'} btn-small`} onClick={() => useItem(l)}>{isInUse ? t('equipped') : t('equip')}</button> : <button className="btn btn-primary btn-small" onClick={() => buy(l)}><Icon name="spark" size={14} />{l.price} {t('sparks')}</button>}
             <button type="button" className={`icon-btn fav-action ${favIds.includes(l.id) ? 'is-fav' : ''}`} title={t('favorites')} aria-label={t('favorites')} onClick={() => void toggleFavorite(l)}><Heart size={15} fill={favIds.includes(l.id) ? 'currentColor' : 'none'} /></button>
             <button type="button" className="icon-btn gift-action" title={t('sendGift')} aria-label={t('sendGift')} onClick={() => setGiftItem(l)}><Icon name="gift" size={15} /></button>
-            {l.sellerId === user.id && l.kind === 'badge' && <button className="icon-btn" title={t('editBadge')} aria-label={t('editBadge')} onClick={() => { setBadgeStudioInitialId(l.id); setBadgeStudioOpen(true); }}><Icon name="palette" size={14} /></button>}
-            {l.sellerId === user.id && <button className="icon-btn danger-ghost" title={t('removeListing')} aria-label={t('removeListing')} onClick={() => setRemoveItem(l)}><Icon name="trash" size={14} /></button>}
+            {(l.sellerId === user.id || isAdmin) && l.kind === 'badge' && <button className="icon-btn" title={t('editBadge')} aria-label={t('editBadge')} onClick={() => { setBadgeStudioInitialId(l.id); setBadgeStudioOpen(true); }}><Icon name="palette" size={14} /></button>}
+            {(l.sellerId === user.id || isAdmin) && <button className="icon-btn danger-ghost" title={t('removeListing')} aria-label={t('removeListing')} onClick={() => setRemoveItem(l)}><Icon name="trash" size={14} /></button>}
           </div>
         </div>
       </article>;

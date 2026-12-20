@@ -28,6 +28,8 @@ export interface GiftRecord {
   at: number;
 }
 
+export type AcademyRole = 'student' | 'mentor' | 'worker' | 'admin';
+
 export interface User {
   id: ID;
   username: string;
@@ -52,7 +54,7 @@ export interface User {
   bot?: boolean;
   serverBacked?: boolean;
   isAdmin?: boolean;
-  role?: 'member' | 'mod' | 'admin';
+  role?: AcademyRole | 'member' | 'mod';
   suspended?: boolean;
   favorites?: ID[];
   xpMilestonesClaimed?: number[];

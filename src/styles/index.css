@@ -2256,3 +2256,212 @@ button, a { transition-duration: .18s; }
   .pending-upload-round .pending-upload-bubble { width: min(150px, 46vw); }
   .orbit-audio-bubble { width: min(260px, 100%); grid-template-columns: 36px minmax(0, 1fr) 38px; gap: 7px; }
 }
+
+/* ============================================================================
+   Academy Roles, Worker Mode, Perf Containment & Authoritative Mobile Fixes
+   ============================================================================ */
+
+/* Touch responsiveness & scroll perf */
+button, a, select, input, textarea { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.message-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+
+/* Academy role badges & chips */
+.vbadge-verified.vbadge-mentor {
+  background: linear-gradient(135deg, #2563eb, #6366f1);
+  color: #fff;
+  box-shadow: 0 2px 8px #4f46e544;
+}
+.vbadge-verified.vbadge-worker {
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #041c13;
+  box-shadow: 0 2px 8px #10b98144;
+}
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--muted);
+  font: 700 10px 'JetBrains Mono', monospace;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.role-chip.admin {
+  border-color: color-mix(in srgb, #ff5b2e 45%, var(--line));
+  background: color-mix(in srgb, #ff5b2e 14%, var(--panel));
+  color: #ff7c57;
+}
+.role-chip.mentor {
+  border-color: color-mix(in srgb, #6366f1 45%, var(--line));
+  background: color-mix(in srgb, #6366f1 14%, var(--panel));
+  color: #93a4ff;
+}
+.role-chip.worker {
+  border-color: color-mix(in srgb, #10b981 45%, var(--line));
+  background: color-mix(in srgb, #10b981 14%, var(--panel));
+  color: #46dfad;
+}
+.role-chip.student {
+  border-color: var(--line-soft);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.worker-side-notice {
+  margin: 10px 8px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, #10b981 36%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, #10b981 8%, var(--panel));
+}
+.worker-side-notice b { display: block; color: #46dfad; font-size: 12px; margin-bottom: 4px; }
+.worker-side-notice p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.worker-profile-note {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #10b981 34%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, #10b981 8%, var(--bg));
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.badge-studio-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.badge-studio-preview-actions > .btn { flex: 1 1 140px; justify-content: center; }
+
+/* Authoritative Mobile Layout Fixes (prevents earlier rule conflicts) */
+@media (max-width: 640px) {
+  .page-content {
+    padding: 16px 14px max(24px, calc(16px + env(safe-area-inset-bottom)));
+    overflow-x: hidden;
+  }
+  .market-wallet {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-inline: 0;
+  }
+  .market-filters {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+  }
+  .market-filters .sort-select {
+    width: auto;
+    min-width: 104px;
+    max-width: 132px;
+  }
+
+  /* Prevent iOS Safari auto-zoom on inputs */
+  .field-input,
+  .field-textarea,
+  .market-search input,
+  .mini-search input,
+  .page-search input,
+  .composer-box textarea,
+  .global-search-input input,
+  .edit-message input {
+    font-size: 16px !important;
+  }
+
+  /* Clean mobile conversation header so title never collapses */
+  .conversation-header {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .conversation-person {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  .conversation-title {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .conversation-title strong,
+  .conversation-title small {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .conversation-tools {
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+  .conversation-tools .icon-btn {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  /* Crisp mobile Admin cards */
+  .admin-tabs-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .admin-tabs-bar .market-search { width: 100%; }
+  .admin-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .admin-kpi-card { padding: 12px; }
+  .admin-kpi-card b { font-size: 20px; }
+  .admin-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .admin-row-main { min-width: 0; width: 100%; }
+  .admin-row-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .admin-aura-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .admin-aura-controls .admin-expiry-input { grid-column: 1 / -1; min-width: 0; width: 100%; }
+  .admin-aura-controls .btn { width: 100%; min-height: 40px; }
+  .admin-spark-grant { display: flex; width: 100%; gap: 8px; }
+  .admin-spark-grant .admin-spark-input { flex: 1; min-width: 0; }
+  .admin-row-actions > .sort-select,
+  .admin-row-actions > .btn { min-height: 40px; }
+
+  /* Crisp mobile Badge Studio */
+  .badge-studio-colors { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .badge-studio-preview-actions > .btn { min-height: 44px; }
+  .badge-studio-save { width: 100%; min-height: 46px; }
+
+  /* Crisp mobile bottom navigation bar */
+  .mobile-nav {
+    min-height: calc(58px + env(safe-area-inset-bottom));
+    flex-basis: calc(58px + env(safe-area-inset-bottom));
+    padding: 4px 4px max(6px, env(safe-area-inset-bottom));
+  }
+  .mobile-nav button {
+    min-height: 46px;
+    padding: 2px 4px;
+    font-size: 10px !important;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 380px) {
+  .conversation-tools .icon-btn {
+    width: 31px;
+    min-width: 31px;
+    height: 31px;
+    flex-basis: 31px;
+  }
+  .admin-kpi-grid { grid-template-columns: 1fr; }
+}
