@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import {
-  Award, Check, Crown, Gift, Layers, Moon, Orbit, Palette,
+  Award, Check, Crown, Gift, Layers, Moon, Orbit, Package, Palette,
   Plus, RotateCw, Sparkles, Sun, Type, UploadCloud, Wand2, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import type { DB, FrameMotion, GradientStyle, ListingKind, MotionSpeed, User } from '../data/types';
@@ -32,7 +32,7 @@ const BADGE_PALETTES = [
   { background: '#1e293b', foreground: '#f8fafc', border: '#94a3b8' },
 ];
 
-type StudioLayer = 'frame' | 'theme' | 'badge' | 'typography' | 'stickers';
+type StudioLayer = 'frame' | 'theme' | 'badge' | 'typography' | 'stickers' | 'bundle';
 
 export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onBackToShop: () => void }) {
   const { t } = useI18n();
@@ -50,7 +50,13 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
   const [editingBadgeId, setEditingBadgeId] = useState<string | null>(null);
   const [name, setName] = useState('Nova Obsidian');
   const [about, setAbout] = useState('Crafted in Orbit Studio Workbench.');
-  const [price, setPrice] = useState(120);
+  const [priceInput, setPriceInput] = useState('120');
+
+  // Bundle toggles
+  const [includeTheme, setIncludeTheme] = useState(true);
+  const [includeFrame, setIncludeFrame] = useState(true);
+  const [includeBadge, setIncludeBadge] = useState(true);
+  const [includeStickers, setIncludeStickers] = useState(true);
 
   // Theme state
   const [dark, setDark] = useState(true);
@@ -113,10 +119,11 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
   };
 
   const publishKind: ListingKind =
-    activeLayer === 'badge' ? 'badge'
-      : activeLayer === 'theme' ? 'theme'
-        : activeLayer === 'stickers' ? 'stickers'
-          : 'frame';
+    activeLayer === 'bundle' ? 'bundle'
+      : activeLayer === 'badge' ? 'badge'
+        : activeLayer === 'theme' ? 'theme'
+          : activeLayer === 'stickers' ? 'stickers'
+            : 'frame';
 
   const loadExistingBadge = (badgeId: string | null) => {
     setEditingBadgeId(badgeId);
@@ -124,6 +131,7 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
     if (!badgeId) {
       setName('Academy Badge');
       setAbout('Official recognition badge created in Orbit Studio.');
+      setPriceInput('90');
       setBadgeLabel('MENTOR');
       setBadgeBg(BADGE_PALETTES[0].background);
       setBadgeFg(BADGE_PALETTES[0].foreground);
@@ -134,7 +142,7 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
     if (!item) return;
     setName(item.name);
     setAbout(item.about);
-    setPrice(item.price);
+    setPriceInput(String(item.price));
     setBadgeLabel(item.badge?.label ?? item.name.slice(0, 12));
     setBadgeBg(item.badge?.background ?? BADGE_PALETTES[0].background);
     setBadgeFg(item.badge?.foreground ?? BADGE_PALETTES[0].foreground);
@@ -144,13 +152,15 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
   const publish = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!canUseStudio || busy) return;
+    const parsedPrice = Math.max(10, Math.min(9999, parseInt(priceInput, 10) || 120));
+    setPriceInput(String(parsedPrice));
     setBusy(true);
     try {
       if (publishKind === 'badge' && editingBadgeId) {
         await updateBadgeListing(user.id, editingBadgeId, {
           name: name.trim(),
           about: about.trim(),
-          price: Math.max(10, Math.min(9999, Number(price) || 90)),
+          price: parsedPrice,
           badge: { label: badgeLabel.trim(), background: badgeBg, foreground: badgeFg, border: badgeBorder },
         });
         tell(t('badgeDesignSaved'), 'good');
@@ -160,11 +170,11 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
           kind: publishKind,
           name: name.trim(),
           about: about.trim(),
-          price: Math.max(10, Math.min(9999, Number(price) || 120)),
-          theme: publishKind === 'theme' ? { dark, bg, panel, raised, line, accent } : undefined,
-          frame: publishKind === 'frame' ? frameDraft : undefined,
-          badge: publishKind === 'badge' ? { label: badgeLabel.trim(), background: badgeBg, foreground: badgeFg, border: badgeBorder } : undefined,
-          stickers: publishKind === 'stickers' ? stickers : undefined,
+          price: parsedPrice,
+          theme: (publishKind === 'theme' || (publishKind === 'bundle' && includeTheme)) ? { dark, bg, panel, raised, line, accent } : undefined,
+          frame: (publishKind === 'frame' || (publishKind === 'bundle' && includeFrame)) ? frameDraft : undefined,
+          badge: (publishKind === 'badge' || (publishKind === 'bundle' && includeBadge)) ? { label: badgeLabel.trim(), background: badgeBg, foreground: badgeFg, border: badgeBorder } : undefined,
+          stickers: (publishKind === 'stickers' || (publishKind === 'bundle' && includeStickers)) ? stickers : undefined,
         });
         if (publishKind === 'badge') {
           setEditingBadgeId(created.id);
@@ -233,6 +243,7 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
             { id: 'theme', label: t('themes'), Icon: Palette },
             { id: 'typography', label: 'Text', Icon: Type },
             { id: 'stickers', label: t('stickers'), Icon: Sparkles },
+            { id: 'bundle', label: t('bundle'), Icon: Package },
           ] as const).map(({ id, label, Icon: TabIcon }) => (
             <button
               key={id}
@@ -282,6 +293,7 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
                 { id: 'theme', title: 'Card & App Theme', meta: dark ? 'Dark' : 'Light' },
                 { id: 'typography', title: 'Font & Message Glow', meta: previewFont },
                 { id: 'stickers', title: 'Vector Asset Pack', meta: `${stickers.length} items` },
+                { id: 'bundle', title: 'All-in-One Bundle', meta: 'Sell all together' },
               ] as const).map((layer) => (
                 <button
                   key={layer.id}
@@ -393,7 +405,7 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
               </div>
 
               {/* Vector Stickers Strip */}
-              {activeLayer === 'stickers' && (
+              {(activeLayer === 'stickers' || (activeLayer === 'bundle' && includeStickers)) && (
                 <div className="figma-board-stickers">
                   {stickers.slice(0, 6).map((id, idx) => (
                     <VectorBadge key={`${id}-${idx}`} id={id} size="md" />
@@ -419,9 +431,39 @@ export function StudioView({ user, db, onBackToShop }: { user: User; db: DB; onB
                 <textarea className="field-input field-textarea" rows={2} value={about} onChange={(e) => setAbout(e.target.value)} maxLength={160} />
               </label>
               <label className="field-label">{t('listingPrice')}
-                <input className="field-input" type="number" min={10} max={9999} value={price} onChange={(e) => setPrice(Number(e.target.value))} />
+                <input
+                  className="field-input"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  placeholder="10 - 9999"
+                  value={priceInput}
+                  onChange={(e) => {
+                    const clean = e.target.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').slice(0, 4);
+                    setPriceInput(clean);
+                  }}
+                />
               </label>
             </div>
+
+            {activeLayer === 'bundle' && (
+              <div className="figma-panel-section">
+                <div className="figma-panel-head"><span>All-in-One Bundle</span></div>
+                <p className="figma-empty-hint">Design every piece in the tabs above, then sell them all together as one bundle listing.</p>
+                <div className="figma-bundle-checks">
+                  <label className="creator-motion"><input type="checkbox" checked={includeFrame} onChange={(e) => setIncludeFrame(e.target.checked)} /><span>{t('frames')}</span></label>
+                  <label className="creator-motion"><input type="checkbox" checked={includeBadge} onChange={(e) => setIncludeBadge(e.target.checked)} /><span>{t('badge')} ({badgeLabel || 'BADGE'})</span></label>
+                  <label className="creator-motion"><input type="checkbox" checked={includeTheme} onChange={(e) => setIncludeTheme(e.target.checked)} /><span>{t('themes')}</span></label>
+                  <label className="creator-motion"><input type="checkbox" checked={includeStickers} onChange={(e) => setIncludeStickers(e.target.checked)} /><span>{t('stickers')} ({stickers.length})</span></label>
+                </div>
+                <div className="figma-bundle-shortcuts">
+                  <button type="button" className="btn btn-outline btn-small" onClick={() => setActiveLayer('frame')}>{t('frames')}</button>
+                  <button type="button" className="btn btn-outline btn-small" onClick={() => setActiveLayer('badge')}>{t('badge')}</button>
+                  <button type="button" className="btn btn-outline btn-small" onClick={() => setActiveLayer('theme')}>{t('themes')}</button>
+                  <button type="button" className="btn btn-outline btn-small" onClick={() => setActiveLayer('stickers')}>{t('stickers')}</button>
+                </div>
+              </div>
+            )}
 
             {activeLayer === 'frame' && (
               <div className="figma-panel-section">

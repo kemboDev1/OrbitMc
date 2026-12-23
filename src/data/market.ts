@@ -78,10 +78,12 @@ export function equipListing(userId: string, listingId: string): void {
     }
     if (item.kind === 'bundle') {
       const togglingOff = user.theme === listingId && user.frame === listingId;
-      user.theme = togglingOff ? null : listingId;
-      user.frame = togglingOff ? null : listingId;
+      user.theme = togglingOff ? null : (item.theme ? listingId : user.theme);
+      user.frame = togglingOff ? null : (item.frame ? listingId : user.frame);
+      if (item.badge) user.badge = togglingOff ? null : listingId;
+      if (item.stickers?.length) user.stickerPack = togglingOff ? null : listingId;
       if (!user.banner || user.banner.startsWith('grad:') || user.banner.startsWith('frame:')) {
-        user.banner = togglingOff ? 'grad:cosmic' : `frame:${listingId}`;
+        user.banner = togglingOff ? 'grad:cosmic' : (item.frame ? `frame:${listingId}` : user.banner);
       }
     }
     saveCosmetics(userId, {
@@ -177,7 +179,15 @@ export function createListing(input: {
           ? { ...input.frame!, auraOnly: input.auraOnly === true }
           : input.kind === 'badge'
             ? { ...input.badge! }
-            : { stickers: input.stickers!, auraOnly: input.auraOnly === true },
+            : input.kind === 'bundle'
+              ? {
+                ...(input.theme ? { theme: input.theme } : {}),
+                ...(input.frame ? { frame: input.frame } : {}),
+                ...(input.badge ? { badge: input.badge } : {}),
+                ...(input.stickers?.length ? { stickers: input.stickers } : {}),
+                auraOnly: input.auraOnly === true,
+              }
+              : { stickers: input.stickers!, auraOnly: input.auraOnly === true },
     });
   }
   const listing: Listing = {

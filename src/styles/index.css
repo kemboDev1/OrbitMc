@@ -3255,7 +3255,7 @@ button, a, select, input, textarea { touch-action: manipulation; -webkit-tap-hig
   margin-left: auto;
 }
 .message-row:hover .message-actions-inline,
-.message-row:focus-within .message-actions-inline,
+.message-row:has(:focus-visible) .message-actions-inline,
 .message-row.is-active .message-actions-inline {
   opacity: 1;
   pointer-events: auto;
@@ -3349,4 +3349,20 @@ button, a, select, input, textarea { touch-action: manipulation; -webkit-tap-hig
 @keyframes spark-float {
   0%, 100% { transform: translateY(0) scale(.92); opacity: .75; }
   50% { transform: translateY(-5px) scale(1.15); opacity: 1; }
+}
+
+.figma-bundle-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.figma-bundle-checks .creator-motion {
+  min-height: 36px;
+  padding: 0 10px;
+}
+.figma-bundle-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
 }

@@ -116,10 +116,14 @@ function mapMarketListing(row: MarketRow, previous?: Listing, favoriteCount = pr
     auraOnly: design.auraOnly === true,
     featured: row.featured === true || previous?.featured === true,
     removed: !row.active,
-    stickers: row.kind === 'stickers' && Array.isArray(design.stickers) ? design.stickers as string[] : previous?.stickers,
+    stickers: row.kind === 'stickers' && Array.isArray(design.stickers)
+      ? design.stickers as string[]
+      : row.kind === 'bundle' && Array.isArray(design.stickers)
+        ? design.stickers as string[]
+        : previous?.stickers,
     theme: row.kind === 'theme' ? design as unknown as ThemeData : row.kind === 'bundle' && design.theme ? design.theme as unknown as ThemeData : undefined,
     frame: row.kind === 'frame' ? design as unknown as FrameData : row.kind === 'bundle' && design.frame ? design.frame as unknown as FrameData : undefined,
-    badge: row.kind === 'badge' ? design as unknown as BadgeData : undefined,
+    badge: row.kind === 'badge' ? design as unknown as BadgeData : row.kind === 'bundle' && design.badge ? design.badge as unknown as BadgeData : undefined,
     remote: true,
   };
 }
