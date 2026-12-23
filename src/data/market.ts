@@ -103,12 +103,13 @@ export function equipListing(userId: string, listingId: string): void {
   });
 }
 
-export function giftListing(fromId: string, toId: string, listingId: string): void | Promise<void> {
+export function giftListing(fromId: string, toId: string, listingId: string, giftNote?: string): void | Promise<void> {
   const remoteUser = db.get().users[fromId]?.serverBacked;
   const remoteListing = db.get().listings[listingId]?.remote;
+  const cleanNote = giftNote?.trim().slice(0, 240) || undefined;
   if (remoteUser) {
     if (!remoteListing) throw new AppError('shopNotReady');
-    return purchaseRemoteListing(fromId, listingId, toId);
+    return purchaseRemoteListing(fromId, listingId, toId, cleanNote);
   }
   db.transaction((d) => {
     const from = d.users[fromId];
@@ -126,6 +127,7 @@ export function giftListing(fromId: string, toId: string, listingId: string): vo
         listingId,
         listingName: item.name,
         listingKind: item.kind,
+        giftNote: cleanNote ?? null,
         fromId: from.id,
         fromUsername: from.username,
         fromName: from.name,

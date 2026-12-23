@@ -106,14 +106,15 @@ export async function adminAdjustSparks(actorId: ID, targetUserId: ID, delta: nu
   });
 }
 
-export async function adminGiftListing(actorId: ID, targetUserId: ID, listingId: ID): Promise<void> {
+export async function adminGiftListing(actorId: ID, targetUserId: ID, listingId: ID, giftNote?: string): Promise<void> {
   const state = db.get();
   const actor = state.users[actorId];
   const target = state.users[targetUserId];
   const listing = state.listings[listingId];
+  const cleanNote = giftNote?.trim().slice(0, 240) || undefined;
   if (!isAdminUser(actor) || !target || !listing || actorId === targetUserId || listing.removed) throw new AppError('err.notMember');
   if (actor.serverBacked && target.serverBacked && listing.remote) {
-    await adminRemoteGiftListing(targetUserId, listingId);
+    await adminRemoteGiftListing(targetUserId, listingId, cleanNote);
     return;
   }
   db.transaction((d) => {
@@ -123,7 +124,7 @@ export async function adminGiftListing(actorId: ID, targetUserId: ID, listingId:
     recipient.inventory.push(listingId);
     recipient.giftsReceived = [...(recipient.giftsReceived ?? []), listingId].slice(-200);
     recipient.giftsReceivedCount = (recipient.giftsReceivedCount ?? 0) + 1;
-    recipient.giftRecords = [{ listingId, listingName: item.name, listingKind: item.kind, fromId: actorId, fromUsername: actor.username, fromName: actor.name, at: Date.now() }, ...(recipient.giftRecords ?? [])].slice(0, 60);
+    recipient.giftRecords = [{ listingId, listingName: item.name, listingKind: item.kind, giftNote: cleanNote ?? null, fromId: actorId, fromUsername: actor.username, fromName: actor.name, at: Date.now() }, ...(recipient.giftRecords ?? [])].slice(0, 60);
   });
 }
 
@@ -139,11 +140,12 @@ export function adminToggleSuspended(actorId: ID, targetUserId: ID): boolean {
   return suspended;
 }
 
-export async function awardBadgeToUser(actorId: ID, targetUserId: ID, listingId: ID): Promise<void> {
+export async function awardBadgeToUser(actorId: ID, targetUserId: ID, listingId: ID, giftNote?: string): Promise<void> {
   const state = db.get();
   const actor = state.users[actorId];
   const target = state.users[targetUserId];
   const listing = state.listings[listingId];
+  const cleanNote = giftNote?.trim().slice(0, 240) || undefined;
   if (!canAwardBadges(actor) || !target || !listing || listing.kind !== 'badge' || listing.removed || actorId === targetUserId) {
     throw new AppError('err.notMember');
   }
@@ -151,7 +153,7 @@ export async function awardBadgeToUser(actorId: ID, targetUserId: ID, listingId:
     throw new AppError('err.notMember');
   }
   if (actor.serverBacked && target.serverBacked && listing.remote) {
-    await mentorRemoteAwardBadge(targetUserId, listingId);
+    await mentorRemoteAwardBadge(targetUserId, listingId, cleanNote);
     return;
   }
   db.transaction((d) => {
@@ -161,7 +163,7 @@ export async function awardBadgeToUser(actorId: ID, targetUserId: ID, listingId:
     recipient.inventory.push(listingId);
     recipient.giftsReceived = [...(recipient.giftsReceived ?? []), listingId].slice(-200);
     recipient.giftsReceivedCount = (recipient.giftsReceivedCount ?? 0) + 1;
-    recipient.giftRecords = [{ listingId, listingName: item.name, listingKind: item.kind, fromId: actorId, fromUsername: actor.username, fromName: actor.name, at: Date.now() }, ...(recipient.giftRecords ?? [])].slice(0, 60);
+    recipient.giftRecords = [{ listingId, listingName: item.name, listingKind: item.kind, giftNote: cleanNote ?? null, fromId: actorId, fromUsername: actor.username, fromName: actor.name, at: Date.now() }, ...(recipient.giftRecords ?? [])].slice(0, 60);
   });
 }
 

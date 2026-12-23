@@ -112,9 +112,9 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
     catch (e) { report(e); }
     finally { setRemoving(false); }
   };
-  const gift = async (recipientId: string) => {
+  const gift = async (recipientId: string, note: string) => {
     if (!giftItem) return;
-    try { await giftListing(user.id, recipientId, giftItem.id); tell(t('giftSent'), 'good'); setGiftItem(null); }
+    try { await giftListing(user.id, recipientId, giftItem.id, note); tell(t('giftSent'), 'good'); setGiftItem(null); }
     catch (e) { report(e); }
   };
   const toggleFavorite = async (listing: Listing) => {
@@ -133,7 +133,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
         <button className="spark-wallet wallet-history-trigger" type="button" onClick={() => setHistoryOpen(true)} aria-label={t('creditHistory')}><Icon name="spark" size={17} /><span><b>{user.sparks.toLocaleString(lang)}</b><small>{t('yourSparks')} · {t('creditHistory')}</small></span></button>
         <button className="btn btn-outline btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'aura' }))}><Icon name="plus" size={14} />{t('buyCredits')}</button>
         <button className="btn btn-outline btn-small" onClick={() => void daily()} disabled={hasCollectedDaily}>{hasCollectedDaily ? t('dailyDone') : t('dailyClaim', { count: aura ? AURA[aura.tier].stipend : 25 })}</button>
-        <button className="btn btn-outline btn-small" onClick={() => { setBadgeStudioInitialId(undefined); setBadgeStudioOpen(true); }}><Icon name="spark" size={15} />{t('badgeStudio')}</button>
+        <button className="btn btn-outline btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }))}><Icon name="spark" size={15} />{t('badgeStudio')}</button>
         <button className="btn btn-primary btn-small" onClick={() => setCreatorOpen(true)}><Icon name="plus" size={15} />{t('makeListing')}</button>
       </div>
     </div>
@@ -500,11 +500,25 @@ function BagModal({ open, onClose, items, user, onUse }: { open: boolean; onClos
   return <Modal open={open} onClose={onClose} title={t('bag')} subtitle={`${items.length} · ${t('yourSparks')}: ${user.sparks}`} size="md">{items.length ? <div className="bag-list">{items.map((l) => { const equipped = user.frame === l.id || user.theme === l.id || user.stickerPack === l.id || user.badge === l.id; return <div className="bag-row" key={l.id}><span className={`bag-thumb thumb-${l.kind}`} style={{ '--product-hue': l.theme?.accent ?? l.frame?.colors[0] ?? l.badge?.background ?? '#ffb987' } as React.CSSProperties}>{l.kind === 'stickers' && l.stickers?.[0] ? <VectorBadge id={l.stickers[0]} size="sm" /> : <Icon name={l.kind === 'theme' ? 'palette' : l.kind === 'badge' ? 'shield' : 'spark'} size={15} />}</span><div className="bag-copy"><b>{l.name}</b><small>{t(l.kind)}</small></div><button className={`btn btn-small ${equipped ? 'btn-secondary' : 'btn-outline'}`} onClick={() => onUse(l)}>{equipped ? t('equipped') : t('equip')}</button></div>; })}</div> : <div className="inline-empty"><div className="empty-mark"><Icon name="grid" size={20} /></div><p>{t('bagEmpty')}</p></div>}</Modal>;
 }
 
-function GiftModal({ open, onClose, listing, balance, shared, people, onGift }: { open: boolean; onClose: () => void; listing: Listing | null; balance: number; shared: boolean; people: User[]; onGift: (recipientId: string) => void }) {
+function GiftModal({ open, onClose, listing, balance, shared, people, onGift }: { open: boolean; onClose: () => void; listing: Listing | null; balance: number; shared: boolean; people: User[]; onGift: (recipientId: string, note: string) => void }) {
   const { t } = useI18n();
+  const [note, setNote] = useState('');
+  useEffect(() => { if (open) setNote(''); }, [open, listing?.id]);
   return <Modal open={open && !!listing} onClose={onClose} title={t('sendGift')} subtitle={listing ? `${listing.name} · ${listing.price} ${t('sparks')}` : undefined} size="sm">
     <p className="gift-local-note">{t(shared ? 'giftSharedNotice' : 'giftLocalOnly')}</p>
-    {people.length ? <div className="gift-people">{people.map((person) => <button className="gift-person" key={person.id} onClick={() => onGift(person.id)}><Avatar user={person} size="sm" showStatus /><span><b>{person.name}</b><small>@{person.username}</small></span><span className="gift-send-price"><Icon name="spark" size={12} />{listing?.price}</span></button>)}</div> : <div className="inline-empty"><p>{t('noPeople')}</p></div>}
+    <label className="field-label gift-note-field">
+      <span>{t('giftMessageLabel')}</span>
+      <textarea
+        className="field-input field-textarea"
+        rows={2}
+        maxLength={240}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder={t('giftMessagePlaceholder')}
+      />
+      <small className="field-counter">{note.length}/240</small>
+    </label>
+    {people.length ? <div className="gift-people">{people.map((person) => <button className="gift-person" key={person.id} onClick={() => onGift(person.id, note)}><Avatar user={person} size="sm" showStatus /><span><b>{person.name}</b><small>@{person.username}</small></span><span className="gift-send-price"><Icon name="spark" size={12} />{listing?.price}</span></button>)}</div> : <div className="inline-empty"><p>{t('noPeople')}</p></div>}
     <div className="gift-modal-footer"><span>{t('yourSparks')}: {balance.toLocaleString()}</span><button className="btn btn-secondary btn-small" onClick={onClose}>{t('cancel')}</button></div>
   </Modal>;
 }

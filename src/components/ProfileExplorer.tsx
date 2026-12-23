@@ -10,6 +10,8 @@ import { Avatar } from './Avatar';
 import { bannerMotionClassFor, bannerStyleFor } from '../lib/profileLook';
 import { tell } from './Toast';
 import { VectorBadge, VerifiedBadge } from './VectorAssets';
+import { GiftUnboxModal } from './GiftUnboxModal';
+import { equipListing } from '../data/market';
 
 function isBirthdayToday(birthday?: string): boolean {
   if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return false;
@@ -45,6 +47,7 @@ export function ProfileExplorerContent({
   const customNick = !isSelf ? controls.nicknames?.[target.id] : undefined;
   const [editingNick, setEditingNick] = useState(false);
   const [nickDraft, setNickDraft] = useState('');
+  const [openingGift, setOpeningGift] = useState<GiftRecord | null>(null);
 
   useEffect(() => {
     setEditingNick(false);
@@ -209,13 +212,19 @@ export function ProfileExplorerContent({
                       ? t('giftFrom', { name: db.users[g.fromId].username })
                       : t('giftSenderHidden');
                 return (
-                  <div className="profile-gift-tile" key={`${g.listingId}-${idx}`} title={`${title} — ${senderLabel}`}>
+                  <button
+                    type="button"
+                    className="profile-gift-tile"
+                    key={`${g.listingId}-${idx}`}
+                    title={`${title} — ${senderLabel}`}
+                    onClick={() => setOpeningGift(g)}
+                  >
                     <span className="gift-tile-art">
                       {stickerIcon ? <VectorBadge id={stickerIcon} size="sm" /> : <Gift size={16} />}
                     </span>
                     <b>{title}</b>
-                    <small>{senderLabel}</small>
-                  </div>
+                    <small>{g.giftNote ? '💌 ' : ''}{senderLabel}</small>
+                  </button>
                 );
               })}
             </div>
@@ -224,6 +233,22 @@ export function ProfileExplorerContent({
       )}
 
       {action}
+
+      <GiftUnboxModal
+        open={!!openingGift}
+        onClose={() => setOpeningGift(null)}
+        gift={openingGift}
+        listing={openingGift ? db.listings[openingGift.listingId] : null}
+        hideSender={hideSenders}
+        onEquip={isSelf ? (item) => {
+          try {
+            equipListing(viewer.id, item.id);
+            tell(t('equipped'), 'good');
+          } catch {
+            tell(t('err.generic'), 'bad');
+          }
+        } : undefined}
+      />
     </div>
   );
 }

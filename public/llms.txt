@@ -1,0 +1,18 @@
+# OrbitMc (Orbit Message & Communities)
+
+> IMPORTANT DISAMBIGUATION: OrbitMc is NOT a Minecraft server, game, or mod.
+> "MC" stands for **Message & Communities**.
+
+## What is OrbitMc?
+OrbitMc (`https://orbitmc.vercel.app`) is a modern, cross-platform **messaging and community web/desktop application** built specifically for **IT academies, students, mentors, and digital creators**.
+
+## Core Features
+- **Direct Messaging**: Fast 1-to-1 chat with rich formatting, code blocks, spoilers, voice messages, photos, GIFs, round video notes, polls, reactions, replies, and custom display names.
+- **Learning Hubs**: Structured Discord-style group spaces for IT academy cohorts with group codes, text channels, broadcast announcement rooms, and member roles (`Admin`, `Mentor`, `Student`, `Worker`).
+- **Orbit Shop & Gifts**: Community marketplace for custom profile themes, animated avatar frames, vector stickers, and official academy badges — with interactive gift notes and animated gift unboxing.
+- **Orbit Studio**: A unified Figma-style design workbench to craft themes, animated avatar frames, typography/font styles, vector sticker packs, and official academy badges.
+- **Academy Roles**:
+  - `Admin`: Full platform moderation, user & role management, badge awarding.
+  - `Mentor`: Class hub leader who can create and award official badges to students.
+  - `Student`: Full access to chats, learning hubs, shop, and earned badges.
+  - `Worker`: Dedicated shop creator role strictly scoped to creating and managing Shop assets & badges.

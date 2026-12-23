@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { BellOff, Camera, Clock, Crown, Mic, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pause, Play, Smile, Sparkles, Square, Trash2, Video, X } from 'lucide-react';
 import type { DB, Message, User } from '../data/types';
@@ -9,7 +9,7 @@ import { processAndUploadImage, uploadMediaBlob } from '../lib/storage';
 import { extractYouTubeIds, renderRichText, YouTubeEmbedCard } from '../lib/format';
 import { chime, notify } from '../lib/notify';
 import { prefs } from '../lib/prefs';
-import { fmtTime, uid, cx } from '../lib/util';
+import { fmtDate, fmtTime, sameDay, uid, cx } from '../lib/util';
 import { useI18n } from '../i18n';
 import { Avatar, AvatarPile } from './Avatar';
 import { HubInviteModal, HubSettingsModal } from './HubPages';
@@ -790,11 +790,17 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
           {!dm && activeHub && <span className="member-since">{people.length} {t('members').toLowerCase()} · #{activeRoom?.name}</span>}
         </div>
 
-        {blockedConversation ? <div className="conversation-blocked-note"><Icon name="lock" size={18} /><b>{t('blockedConversation')}</b><span>{t('blockedConversationSub')}</span></div> : messages.length > 0 ? <div className="date-divider"><span>{t('today')}</span></div> : <div className="first-message-note">{allMessages.length > 0 && clearMark ? t('historyCleared') : t('noMessages')}</div>}
+        {blockedConversation ? <div className="conversation-blocked-note"><Icon name="lock" size={18} /><b>{t('blockedConversation')}</b><span>{t('blockedConversationSub')}</span></div> : messages.length === 0 ? <div className="first-message-note">{allMessages.length > 0 && clearMark ? t('historyCleared') : t('noMessages')}</div> : null}
         {!blockedConversation && messages.map((msg, index) => {
           const person = data.users[msg.by] ?? user;
           const previous = messages[index - 1];
-          const grouped = previous && previous.by === msg.by && msg.ts - previous.ts < 5 * 60_000;
+          const showDateDivider = !previous || !sameDay(previous.ts, msg.ts);
+          const dateLabel = sameDay(msg.ts, Date.now())
+            ? t('today')
+            : sameDay(msg.ts, Date.now() - 86_400_000)
+              ? t('yesterday')
+              : fmtDate(msg.ts, lang);
+          const grouped = previous && !showDateDivider && previous.by === msg.by && msg.ts - previous.ts < 5 * 60_000;
           const isMine = msg.by === user.id;
           const replyMessage = msg.reply ? messageById.get(msg.reply) : undefined;
           const totalPollVotes = msg.poll ? msg.poll.options.reduce((s, o) => s + o.votes.length, 0) : 0;
@@ -804,7 +810,9 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
           const effectClass = senderPro && person.messageEffect && person.messageEffect !== 'none' ? `effect-${person.messageEffect}` : '';
           const rowActive = activeMsgId === msg.id || moreFor === `r:${msg.id}` || moreFor === `m:${msg.id}`;
 
-          return <article id={`msg-${msg.id}`} key={msg.id} onClick={(e) => { if ((e.target as HTMLElement).closest('button, a, audio, input, form')) return; e.stopPropagation(); setActiveMsgId((cur) => (cur === msg.id ? null : msg.id)); setMoreFor(null); }} className={cx('message-row', isMine && 'mine', grouped && 'grouped', msg.pinned && 'message-pinned', effectClass, rowActive && 'is-active')}>
+          return <Fragment key={msg.id}>
+            {showDateDivider && <div className="date-divider"><span>{dateLabel}</span></div>}
+            <article id={`msg-${msg.id}`} onClick={(e) => { if ((e.target as HTMLElement).closest('button, a, audio, input, form')) return; e.stopPropagation(); setActiveMsgId((cur) => (cur === msg.id ? null : msg.id)); setMoreFor(null); }} className={cx('message-row', isMine && 'mine', grouped && 'grouped', msg.pinned && 'message-pinned', effectClass, rowActive && 'is-active')}>
             {!grouped && <button type="button" className="message-avatar" aria-label={t('profile')} title={t('profile')} onClick={() => window.dispatchEvent(new CustomEvent('sado:profile', { detail: person.id }))}><Avatar user={person} size="sm" /></button>}
             {grouped && <time className="group-time" title={fmtTime(msg.ts, lang)}>{fmtTime(msg.ts, lang)}</time>}
             <div className="message-main">
@@ -845,7 +853,8 @@ export function ChatScreen({ db: data, user, channel, setChannel, onStartChat, o
               {moreFor === `r:${msg.id}` && <div className="reaction-flyout" onClick={(e) => e.stopPropagation()}>{quickEmoji.map((emoji) => <button key={emoji} aria-label={`${t('react')} ${emoji}`} onClick={() => { void onReaction(msg, emoji); setMoreFor(null); }}>{emoji}</button>)}</div>}
               {moreFor === `m:${msg.id}` && createPortal(<div className="message-menu" style={messageMenuPosition ?? undefined} onClick={(e) => e.stopPropagation()}><button onClick={() => quote(msg)}><Icon name="reply" size={14} />{t('reply')}</button>{msg.text && <button onClick={async () => { try { await navigator.clipboard.writeText(msg.text); tell(t('copied'), 'good'); } catch { tell(t('err.generic'), 'bad'); } setMoreFor(null); }}><Icon name="copy" size={14} />{t('copy')}</button>}<button onClick={() => { void onPin(msg); }}><Icon name="pin" size={14} />{msg.pinned ? t('unpin') : t('pin')}</button>{isMine && msg.text && <button onClick={() => editStart(msg)}><Icon name="edit" size={14} />{t('edit')}</button>}<button className="danger-action" onClick={() => { setConfirmDelete(msg); setConfirmDeleteEveryone(isMine); setMoreFor(null); setMessageMenuPosition(null); messageMenuAnchorRef.current = null; }}><Icon name="trash" size={14} />{t('delete')}</button></div>, document.body)}
             </div>}
-          </article>;
+          </article>
+          </Fragment>;
         })}
         {pendingUpload && (
           <article className={`pending-upload-row mine pending-upload-${pendingUpload.kind}`} aria-live="polite">

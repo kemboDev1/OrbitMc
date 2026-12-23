@@ -115,6 +115,7 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
   const [deleteUserTarget, setDeleteUserTarget] = useState<User | null>(null);
   const [giftTarget, setGiftTarget] = useState<User | null>(null);
   const [giftListingId, setGiftListingId] = useState('');
+  const [giftNote, setGiftNote] = useState('');
   const [sparkAmount, setSparkAmount] = useState('500');
   const [browserQuota, setBrowserQuota] = useState<number | null>(null);
   useEffect(() => {
@@ -417,12 +418,16 @@ export function AdminPage({ db, user, onOpenHub }: { db: DB; user: User; onOpenH
           </div> : <div className="inline-empty"><p>{t('noResults')}</p></div>}
         </div>
         <p className="subtle-empty">{t('adminGiftHint')}</p>
+        <label className="field-label">
+          <span>{t('giftMessageLabel')}</span>
+          <textarea className="field-input field-textarea" rows={2} maxLength={240} value={giftNote} onChange={(e) => setGiftNote(e.target.value)} placeholder={t('giftMessagePlaceholder')} />
+        </label>
         <div className="modal-actions">
           <button type="button" className="btn btn-secondary" onClick={() => setGiftTarget(null)}>{t('cancel')}</button>
           <button type="button" className="btn btn-primary" disabled={!giftTarget || !giftListings.some((item) => item.id === giftListingId)} onClick={() => {
             if (!giftTarget || !giftListingId) return;
-            void adminGiftListing(user.id, giftTarget.id, giftListingId)
-              .then(() => { setGiftTarget(null); tell(t('giftSent'), 'good'); })
+            void adminGiftListing(user.id, giftTarget.id, giftListingId, giftNote)
+              .then(() => { setGiftTarget(null); setGiftNote(''); tell(t('giftSent'), 'good'); })
               .catch((e) => tell(e instanceof AppError ? t(e.key) : t('err.generic'), 'bad'));
           }}><Icon name="gift" size={14} />{t('adminGiftSend')}</button>
         </div>

@@ -22,6 +22,7 @@ export interface GiftRecord {
   listingId: ID;
   listingName?: string;
   listingKind?: ListingKind;
+  giftNote?: string | null;
   fromId?: ID | null;
   fromUsername?: string | null;
   fromName?: string | null;

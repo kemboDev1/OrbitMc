@@ -203,9 +203,12 @@ export async function updateRemoteBadgeListing(userId: string, listingId: string
   await syncRemoteMarket(userId);
 }
 
-export async function purchaseRemoteListing(userId: string, listingId: string, giftTo?: string): Promise<void> {
+export async function purchaseRemoteListing(userId: string, listingId: string, giftTo?: string, giftNote?: string): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.rpc('purchase_market_listing', { item_id: listingId, gift_to: giftTo ?? null, device_label: coarseDeviceLabel() });
+  const payload: Record<string, unknown> = { item_id: listingId, gift_to: giftTo ?? null, device_label: coarseDeviceLabel() };
+  const cleanNote = giftNote?.trim().slice(0, 240);
+  if (giftTo && cleanNote) payload.gift_note = cleanNote;
+  const { error } = await client.rpc('purchase_market_listing', payload);
   if (error) throw mapMarketError(error);
   await syncRemoteMarket(userId);
 }
@@ -408,8 +411,11 @@ export async function adminRemoteSetHubLocked(userId: string, hubId: string, loc
   await syncRemoteHubs(userId);
 }
 
-export async function adminRemoteGiftListing(targetUserId: string, listingId: string): Promise<void> {
-  const { error } = await requireSupabase().rpc('admin_gift_shop_listing', { target_user_id: targetUserId, target_listing_id: listingId });
+export async function adminRemoteGiftListing(targetUserId: string, listingId: string, giftNote?: string): Promise<void> {
+  const payload: Record<string, unknown> = { target_user_id: targetUserId, target_listing_id: listingId };
+  const cleanNote = giftNote?.trim().slice(0, 240);
+  if (cleanNote) payload.gift_note = cleanNote;
+  const { error } = await requireSupabase().rpc('admin_gift_shop_listing', payload);
   if (error) throw mapMarketError(error, 'err.notMember');
 }
 
@@ -830,7 +836,7 @@ export async function fetchPublicProfileDetails(targetUserId: string): Promise<{
   birthday?: string;
   birthdayVisible?: boolean;
   hideGiftSenders?: boolean;
-  gifts: { listingId: string; listingName: string; listingKind: ListingKind; fromId: string | null; fromUsername: string | null; fromName: string | null; at: number }[];
+  gifts: { listingId: string; listingName: string; listingKind: ListingKind; giftNote?: string | null; fromId: string | null; fromUsername: string | null; fromName: string | null; at: number }[];
 } | null> {
   const client = requireSupabase();
   const { data, error } = await client.rpc('get_public_profile_details', { target_user_id: targetUserId });
@@ -839,12 +845,13 @@ export async function fetchPublicProfileDetails(targetUserId: string): Promise<{
     birth_date?: string | null;
     birthday_visible?: boolean;
     hide_gift_senders?: boolean;
-    gifts?: { listing_id: string; listing_name: string; listing_kind: ListingKind; from_id: string | null; from_username: string | null; from_name: string | null; created_at: string }[];
+    gifts?: { listing_id: string; listing_name: string; listing_kind: ListingKind; gift_note?: string | null; from_id: string | null; from_username: string | null; from_name: string | null; created_at: string }[];
   };
   const gifts = (payload.gifts ?? []).map((g) => ({
     listingId: g.listing_id,
     listingName: g.listing_name,
     listingKind: g.listing_kind,
+    giftNote: g.gift_note ?? null,
     fromId: g.from_id,
     fromUsername: g.from_username,
     fromName: g.from_name,
@@ -892,9 +899,12 @@ export async function adminRemoteSetRole(targetUserId: string, role: AcademyRole
   if (error) throw new AppError('err.notMember');
 }
 
-export async function mentorRemoteAwardBadge(targetUserId: string, listingId: string): Promise<void> {
+export async function mentorRemoteAwardBadge(targetUserId: string, listingId: string, giftNote?: string): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.rpc('mentor_award_badge', { target_user_id: targetUserId, target_listing_id: listingId });
+  const payload: Record<string, unknown> = { target_user_id: targetUserId, target_listing_id: listingId };
+  const cleanNote = giftNote?.trim().slice(0, 240);
+  if (cleanNote) payload.gift_note = cleanNote;
+  const { error } = await client.rpc('mentor_award_badge', payload);
   if (error) throw mapMarketError(error, 'err.notMember');
 }
 

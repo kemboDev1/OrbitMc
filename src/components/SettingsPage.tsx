@@ -341,6 +341,7 @@ export function SettingsPage({ user, onSignedOut }: { user: User; onSignedOut: (
           <ToggleRow title={t('soundToggle')} subtitle={t('messageHint')} value={pr.sound} onChange={(v) => prefs.set({ sound: v })} />
           <div className="toggle-row"><div><b>{t('desktopToggle')}</b><p>{notificationBlocked ? t('desktopBlocked') : t('notificationsHint')}</p></div><div className="toggle-actions">{!pr.desktop && <button className="btn btn-outline btn-small" onClick={toggleNotifications}>{t('desktopEnable')}</button>}<Switch value={pr.desktop} onChange={toggleNotifications} label={t('desktopToggle')} /></div></div>
           <ToggleRow title={t('calmToggle')} subtitle={t('appearanceHint')} value={pr.calm} onChange={(v) => prefs.set({ calm: v })} />
+          <ToggleRow title={t('winterModeToggle')} subtitle={t('winterModeSub')} value={pr.winterMode} onChange={(v) => prefs.set({ winterMode: v })} />
           <ToggleRow title={t('memberToggle')} subtitle={t('members')} value={pr.members} onChange={(v) => prefs.set({ members: v })} />
         </section>
 

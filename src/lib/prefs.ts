@@ -13,6 +13,7 @@ export interface Prefs {
   members: boolean;
   rooms: boolean;
   enterToSend: boolean;
+  winterMode: boolean;
 }
 
 const defaults: Prefs = {
@@ -24,6 +25,7 @@ const defaults: Prefs = {
   members: true,
   rooms: true,
   enterToSend: true,
+  winterMode: true,
 };
 
 const stored = createStore<Partial<Prefs>>({}, 'sado:prefs', (v) => typeof v === 'object' && v !== null);

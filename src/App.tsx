@@ -28,6 +28,8 @@ import { SearchModal } from './components/SearchModal';
 import { Modal } from './components/Modal';
 import { ProfileExplorerContent } from './components/ProfileExplorer';
 import { ToastHost, tell } from './components/Toast';
+import { NewYear2027Widget, WinterSnowCanvas } from './components/WinterOverlay';
+import { SubscriptionNoticeModal } from './components/SubscriptionNoticeModal';
 import { isDesktop } from './lib/electron';
 import { useChatControls } from './data/chatControls';
 import { HubSymbol } from './components/VectorAssets';
@@ -69,9 +71,10 @@ export default function App() {
   const [presenceBusy, setPresenceBusy] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [restoreError, setRestoreError] = useState('');
+  const [subNoticeDismissed, setSubNoticeDismissed] = useState(false);
 
   const navItems: { key: View; icon: IconName }[] = useMemo(() => {
-    if (workerOnly) return [{ key: 'bazaar', icon: 'market' }];
+    if (workerOnly) return [{ key: 'bazaar', icon: 'market' }, { key: 'studio', icon: 'palette' }];
     const base: { key: View; icon: IconName }[] = [
       { key: 'chats', icon: 'chat' },
       { key: 'hubs', icon: 'grid' },
@@ -84,7 +87,7 @@ export default function App() {
   }, [adminVisible, workerOnly]);
 
   const mobileNavItems: { key: View; icon: IconName }[] = useMemo(() => {
-    if (workerOnly) return [{ key: 'bazaar', icon: 'market' }];
+    if (workerOnly) return [{ key: 'bazaar', icon: 'market' }, { key: 'studio', icon: 'palette' }];
     if (adminVisible) {
       return [
         { key: 'chats', icon: 'chat' },
@@ -102,7 +105,7 @@ export default function App() {
   }, [adminVisible, workerOnly]);
 
   useEffect(() => {
-    if (workerOnly && view !== 'bazaar' && view !== 'settings') {
+    if (workerOnly && view !== 'bazaar' && view !== 'settings' && view !== 'studio') {
       setView('bazaar');
       setMobileListOpen(false);
     }
@@ -196,7 +199,7 @@ export default function App() {
     const handleInvite = (e: Event) => { setInviteValue((e as CustomEvent<string>).detail ?? ''); setInviteOpen(true); };
     const handleNav = (e: Event) => {
       const target = (e as CustomEvent<View>).detail;
-      if (workerOnly && target !== 'bazaar' && target !== 'settings') return;
+      if (workerOnly && target !== 'bazaar' && target !== 'settings' && target !== 'studio') return;
       setView(target);
       setMobileListOpen(false);
     };
@@ -238,7 +241,7 @@ export default function App() {
   } as React.CSSProperties;
 
   const toView = (next: View) => {
-    if (workerOnly && next !== 'bazaar' && next !== 'settings') {
+    if (workerOnly && next !== 'bazaar' && next !== 'settings' && next !== 'studio') {
       tell(t('workerModeNote'), 'info');
       return;
     }
@@ -398,6 +401,7 @@ export default function App() {
         {!workerOnly && <button className="invite-side-card" onClick={() => { setInviteValue(''); setInviteOpen(true); }}><span className="invite-icon"><Icon name="spark" size={16} /></span><span><b>{t('invite')}</b><small>{t('discoverHubs')}</small></span><Icon name="arrowUpRight" size={15} /></button>}
       </div>
       <div className="side-local-note"><span className="local-indicator" /><span>{user.serverBacked ? t('demoNote') : t('demoModeBadge').split('—')[0]}</span></div>
+      <NewYear2027Widget compact />
     </aside>
 
     <main className="main-area">
@@ -407,11 +411,11 @@ export default function App() {
             {!workerOnly && view === 'chats' && <ChatScreen db={data} user={user} channel={channel} setChannel={setChannel} onStartChat={() => setNewChatOpen(true)} onOpenList={() => setMobileListOpen(true)} />}
             {!workerOnly && view === 'hubs' && <HubPage db={data} user={user} onOpen={openHub} onCreate={newHub} />}
             {!workerOnly && view === 'people' && <PeoplePage db={data} user={user} onChat={(id) => pickUser(data.users[id])} />}
-            {(view === 'bazaar' || (workerOnly && view !== 'settings')) && <BazaarPage db={data} user={user} />}
+            {(view === 'bazaar' || (workerOnly && view !== 'settings' && view !== 'studio')) && <BazaarPage db={data} user={user} />}
             {!workerOnly && view === 'aura' && <AuraPage user={user} />}
             {view === 'settings' && <SettingsPage user={user} onSignedOut={markSignedOut} />}
             {!workerOnly && view === 'admin' && <AdminPage db={data} user={user} onOpenHub={openHub} />}
-            {!workerOnly && view === 'studio' && <StudioView user={user} db={data} onBackToShop={() => toView('bazaar')} />}
+            {view === 'studio' && <StudioView user={user} db={data} onBackToShop={() => toView('bazaar')} />}
           </Suspense>
         </RouteChunkBoundary>
       </div>
@@ -442,6 +446,14 @@ export default function App() {
       const targetUser = data.users[profileTarget];
       return <ProfileExplorerContent target={targetUser} viewer={user} db={data} variant="modal" action={profileTarget === user.id ? <button className="btn btn-outline btn-full" onClick={() => { setProfileTarget(null); toView('settings'); }}><Icon name="edit" size={15} />{t('editProfile')}</button> : (!workerOnly && !isWorkerUser(targetUser)) ? <button className="btn btn-primary btn-full" onClick={() => { pickUser(targetUser); setProfileTarget(null); }}><Icon name="chat" size={15} />{t('dmFrom')}</button> : <div className="worker-profile-note">{t('workerModeNote')}</div>} />;
     })()}</Modal>
+    <WinterSnowCanvas />
+    {!subNoticeDismissed && (
+      <SubscriptionNoticeModal
+        user={user}
+        onClose={() => setSubNoticeDismissed(true)}
+        onRenew={() => { setSubNoticeDismissed(true); toView('aura'); }}
+      />
+    )}
     <ToastHost />
   </div>;
 }

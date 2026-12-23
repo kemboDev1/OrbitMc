@@ -2465,3 +2465,702 @@ button, a, select, input, textarea { touch-action: manipulation; -webkit-tap-hig
   }
   .admin-kpi-grid { grid-template-columns: 1fr; }
 }
+
+/* ============================================================================
+   2026-12-24 Design Overhaul, Action Bar Fix, Figma Studio, Gift Canvas & Winter 2027
+   ============================================================================ */
+
+/* 1. CRITICAL FIX: Remove paint containment clipping so .message-actions is NEVER cut off */
+.message-row {
+  content-visibility: visible !important;
+  contain-intrinsic-size: none !important;
+  overflow: visible !important;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  margin-top: 6px;
+  transition: background .14s ease;
+}
+.message-row.grouped { margin-top: 2px; padding-top: 3px; padding-bottom: 3px; }
+.message-row:hover .message-actions,
+.message-row:focus-within .message-actions,
+.message-row.is-active .message-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.message-actions {
+  position: absolute !important;
+  z-index: 14 !important;
+  top: 4px !important;
+  right: 8px !important;
+  left: auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--theme-panel, var(--panel));
+  box-shadow: 0 8px 22px #00000028;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity .14s ease, transform .14s ease;
+}
+.message-scroll.bubbles-layout .message-row.mine .message-actions {
+  right: auto !important;
+  left: 8px !important;
+}
+.message-byline {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  padding-right: 0 !important;
+}
+
+/* 2. Refined Light/Dark contrast for PRO/MAX badges & chat bubbles */
+:root[data-theme='light'] {
+  --bg: #f3f5fa;
+  --side: #eaedf5;
+  --panel: #ffffff;
+  --raised: #f4f6fb;
+  --raised-2: #e7ebf5;
+  --line: #d6dce8;
+  --line-soft: #e3e8f2;
+  --ink: #171c28;
+  --muted: #525c70;
+  --faint: #6c778d;
+  --bubble: #edf1f8;
+}
+.pro-flex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: 700 9px 'JetBrains Mono', monospace;
+  letter-spacing: .06em;
+  line-height: 1.3;
+  border: 1px solid transparent;
+}
+.pro-flex-pill.tier-nova {
+  background: linear-gradient(135deg, #6d28d9, #4f46e5);
+  color: #ffffff;
+  box-shadow: 0 2px 8px #5b21b638;
+}
+.pro-flex-pill.tier-flare {
+  background: linear-gradient(135deg, #d97706, #ea580c);
+  color: #ffffff;
+  box-shadow: 0 2px 8px #ea580c30;
+}
+.pro-flex-pill.tier-ember {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #ffffff;
+}
+
+/* 3. Clean unified Media bubbles (Images, Voice, Video, Round Video) */
+.message-image-btn {
+  display: block;
+  max-width: min(360px, 100%);
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  overflow: hidden;
+}
+.message-image-btn .message-image {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  object-fit: cover;
+}
+.msg-video-player {
+  display: block;
+  width: min(360px, 100%);
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #07090f;
+  line-height: 0;
+}
+.msg-video-player video {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  background: #07090f;
+}
+.msg-video-player.round {
+  width: min(210px, 60vw);
+  height: min(210px, 60vw);
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 10px 28px #00000038;
+}
+.msg-video-player.round video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.message-scroll.bubbles-layout .message-row.mine .message-image-btn,
+.message-scroll.bubbles-layout .message-row.mine .msg-video-player,
+.message-scroll.bubbles-layout .message-row.mine .orbit-audio-bubble,
+.message-scroll.bubbles-layout .message-row.mine .message-sticker {
+  margin-left: auto;
+}
+.orbit-audio-bubble {
+  display: grid !important;
+  width: min(280px, 100%);
+  min-height: 46px;
+  grid-template-columns: 36px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: 0 4px 12px #00000014;
+}
+.orbit-audio-bubble > button:first-child {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.orbit-audio-track {
+  position: relative;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  padding: 0;
+}
+.orbit-audio-track span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.orbit-audio-bubble time {
+  font: 700 10px 'JetBrains Mono', monospace;
+  color: var(--muted);
+  text-align: right;
+}
+.orbit-audio-player { display: none; }
+
+/* 4. Figma-Style Orbit Studio Workbench */
+.figma-studio {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.figma-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 54px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.figma-toolbar-left,
+.figma-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.figma-divider { width: 1px; height: 22px; background: var(--line); }
+.figma-file-title { display: flex; flex-direction: column; line-height: 1.2; }
+.figma-file-title strong { font-size: 12px; font-weight: 700; }
+.figma-file-title small { font-size: 10px; color: var(--muted); }
+.figma-tool-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.figma-tool-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.figma-tool-tabs button.active {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #00000022;
+}
+.figma-zoom-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font: 600 10px 'JetBrains Mono', monospace;
+}
+.figma-zoom-pill button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+.figma-zoom-pill button:hover { background: var(--raised); color: var(--ink); }
+
+.figma-workspace {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) 290px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.figma-left-panel,
+.figma-right-panel {
+  overflow-y: auto;
+  background: var(--panel);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.figma-left-panel { border-right: 1px solid var(--line); }
+.figma-right-panel { border-left: 1px solid var(--line); }
+.figma-panel-section { display: flex; flex-direction: column; gap: 8px; }
+.figma-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--faint);
+  font: 700 10px 'JetBrains Mono', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.figma-panel-head span { display: inline-flex; align-items: center; gap: 5px; }
+.figma-mini-add {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.figma-layer-list,
+.figma-badge-list { display: flex; flex-direction: column; gap: 4px; }
+.figma-layer-item,
+.figma-badge-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+.figma-layer-item { flex-direction: column; align-items: flex-start; gap: 2px; }
+.figma-layer-item b,
+.figma-badge-item b { font-size: 11px; color: var(--ink); }
+.figma-layer-item small,
+.figma-badge-item small { font-size: 10px; color: var(--muted); }
+.figma-badge-item > span:nth-child(2) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.figma-layer-item:hover,
+.figma-badge-item:hover { background: var(--raised); }
+.figma-layer-item.active,
+.figma-badge-item.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--raised));
+}
+.figma-empty-hint { margin: 0; font-size: 11px; color: var(--muted); }
+.figma-inspector { display: flex; flex-direction: column; gap: 16px; }
+.figma-font-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 4px; }
+.figma-font-btn {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+}
+.figma-font-btn.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--raised));
+}
+
+.figma-canvas {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 28px 16px 40px;
+  background-size: 20px 20px;
+}
+.figma-canvas.is-dark {
+  background-color: #0b0e16;
+  background-image: radial-gradient(#26304a 1px, transparent 1px);
+}
+.figma-canvas.is-light {
+  background-color: #ebeef5;
+  background-image: radial-gradient(#c6cee0 1px, transparent 1px);
+}
+.figma-artboard { transition: transform .15s ease; transform-origin: center; }
+.figma-profile-board {
+  width: min(360px, 88vw);
+  border: 1px solid var(--board-line);
+  border-radius: 20px;
+  background: var(--board-bg);
+  color: var(--board-ink);
+  overflow: hidden;
+  box-shadow: 0 24px 64px #00000055;
+}
+.figma-board-banner {
+  height: 112px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--board-line);
+}
+.figma-board-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 18px;
+  margin-top: -42px;
+}
+.figma-board-avatar-hit {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.figma-board-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 18px 10px;
+  cursor: pointer;
+}
+.figma-board-identity strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  color: var(--board-ink);
+}
+.figma-board-identity small { font-size: 11px; color: #94a3b8; }
+.figma-board-chat { padding: 4px 18px 18px; cursor: pointer; }
+.figma-chat-bubble {
+  padding: 10px 13px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--board-panel);
+  border: 1px solid var(--board-line);
+  color: var(--board-ink);
+  font-size: 13px;
+}
+.figma-board-stickers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px 18px;
+}
+.figma-canvas-caption {
+  position: absolute;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #00000066;
+  color: #cbd5e1;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+/* 5. Gift Unboxing Canvas Modal */
+.gift-unbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #05070dcc;
+  backdrop-filter: blur(8px);
+}
+.gift-unbox-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.gift-unbox-card {
+  position: relative;
+  z-index: 2;
+  width: min(390px, 100%);
+  padding: 28px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 30px 90px #00000088;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: modal-in .22s ease-out;
+}
+.gift-unbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--muted);
+}
+.gift-unbox-stage {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+}
+.gift-box-btn {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  transition: transform .18s ease;
+}
+.gift-box-btn:hover { transform: scale(1.06) translateY(-3px); }
+.gift-box-btn.is-shaking { animation: gift-shake .45s ease-in-out infinite; }
+@keyframes gift-shake {
+  0%, 100% { transform: rotate(0deg) scale(1.04); }
+  25% { transform: rotate(-7deg) scale(1.08); }
+  75% { transform: rotate(7deg) scale(1.08); }
+}
+.gift-box-lid {
+  position: relative;
+  width: 108px;
+  height: 28px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #ff7043, #e64a19);
+  box-shadow: 0 6px 18px #ff5b2e44;
+  z-index: 2;
+}
+.gift-bow-left,
+.gift-bow-right {
+  position: absolute;
+  top: -14px;
+  width: 24px;
+  height: 18px;
+  border: 4px solid #fde047;
+  border-radius: 50% 50% 0 50%;
+}
+.gift-bow-left { left: 29px; transform: rotate(-18deg); }
+.gift-bow-right { right: 29px; transform: scaleX(-1) rotate(-18deg); }
+.gift-box-body {
+  position: relative;
+  width: 96px;
+  height: 82px;
+  margin-top: -2px;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(160deg, #ff5b2e, #b91c1c);
+  color: #fff3;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 14px 30px #00000055;
+}
+.gift-ribbon-v { position: absolute; inset: 0 auto 0 50%; width: 16px; transform: translateX(-50%); background: #fde047; }
+.gift-ribbon-h { position: absolute; inset: 50% 0 auto 0; height: 14px; transform: translateY(-50%); background: #fde047; opacity: .9; }
+.gift-revealed-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  animation: gift-pop .38s cubic-bezier(.16, 1, .3, 1);
+}
+@keyframes gift-pop { from { opacity: 0; transform: scale(.45) translateY(16px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.gift-reveal-glow {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%);
+  z-index: -1;
+}
+.gift-theme-swatch {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  border: 2px solid var(--preview-accent);
+  background: linear-gradient(135deg, var(--preview-bg), var(--preview-panel));
+  color: var(--preview-accent);
+}
+.gift-generic-orb {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff5b2e, #f59e0b);
+  color: #fff;
+}
+.gift-unbox-copy h2 { margin: 4px 0 6px; font-size: 20px; }
+.gift-unbox-sender { margin: 0; color: var(--muted); font-size: 12px; }
+.gift-note-card {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+.gift-note-card svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+.gift-unbox-actions { display: flex; justify-content: center; gap: 8px; }
+.profile-gift-tile { cursor: pointer; transition: transform .14s ease, border-color .14s ease; }
+.profile-gift-tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+.gift-note-field { margin-bottom: 10px; }
+
+/* 6. Subscription Expired Dedicated Framed Notice */
+.sub-expiry-backdrop { z-index: 110; backdrop-filter: blur(6px); }
+.sub-expiry-frame {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 32px 26px 26px;
+  border: 1px solid color-mix(in srgb, var(--aura) 55%, var(--line));
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 28px 80px #00000077;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.sub-expiry-close { position: absolute; top: 12px; right: 12px; }
+.sub-expiry-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--aura) 18%, var(--raised));
+  color: var(--aura);
+  margin-bottom: 4px;
+}
+.sub-expiry-frame h2 { margin: 0; font-size: 20px; }
+.sub-expiry-body { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 36ch; }
+.sub-expiry-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+
+/* 7. Winter Snowfall Canvas & New Year 2027 Countdown Card */
+.winter-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+.winter-countdown-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, #38bdf8 38%, var(--line));
+  border-radius: 11px;
+  background: color-mix(in srgb, #38bdf8 10%, var(--panel));
+  color: var(--ink);
+}
+.winter-countdown-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #38bdf8 20%, transparent);
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+.winter-countdown-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.winter-countdown-copy b { font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.winter-countdown-copy small { font: 600 10px 'JetBrains Mono', monospace; color: var(--muted); }
+.winter-countdown-toggle {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+.winter-countdown-toggle:hover { background: var(--raised); color: var(--ink); }
+
+/* Mobile Figma Studio responsive stack */
+@media (max-width: 960px) {
+  .figma-workspace {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .figma-left-panel { border-right: 0; border-bottom: 1px solid var(--line); }
+  .figma-right-panel { border-left: 0; border-top: 1px solid var(--line); }
+  .figma-canvas { min-height: 360px; }
+}
