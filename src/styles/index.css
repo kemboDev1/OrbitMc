@@ -3164,3 +3164,189 @@ button, a, select, input, textarea { touch-action: manipulation; -webkit-tap-hig
   .figma-right-panel { border-left: 0; border-top: 1px solid var(--line); }
   .figma-canvas { min-height: 360px; }
 }
+
+/* ============================================================================
+   Full-Screen Dedicated Orbit Studio, Snug Bubble Actions & Luxury Gift Capsule
+   ============================================================================ */
+
+/* 1. True dedicated full-screen Orbit Studio (no chat sidebar clutter) */
+.app-shell.is-studio-fullscreen {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.app-shell.is-studio-fullscreen .icon-rail,
+.app-shell.is-studio-fullscreen .side-panel,
+.app-shell.is-studio-fullscreen .mobile-nav {
+  display: none !important;
+}
+.figma-workspace {
+  grid-template-columns: 220px minmax(0, 1fr) 316px !important;
+}
+.figma-right-panel {
+  overflow-x: hidden;
+  padding: 14px;
+}
+/* Fix SHIMMER & segmented pill overflow strictly */
+.figma-inspector .segmented-choice {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.figma-inspector .segmented-choice button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 7px;
+}
+.figma-inspector .custom-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.figma-inspector .color-pick-tile {
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 10px;
+}
+.figma-inspector .preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.figma-inspector .preset-chip {
+  font-size: 10px;
+  padding: 5px 8px;
+}
+
+/* 2. Snug inline chat action pill right next to the message bubble */
+.message-main {
+  position: relative;
+}
+.message-actions-inline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-top: 4px;
+  padding: 2px 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--theme-panel, var(--panel));
+  box-shadow: 0 4px 12px #0000001a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .13s ease, transform .13s ease;
+  transform: translateY(-1px);
+  z-index: 10;
+}
+.message-scroll.bubbles-layout .message-row.mine .message-actions-inline {
+  margin-left: auto;
+}
+.message-row:hover .message-actions-inline,
+.message-row:focus-within .message-actions-inline,
+.message-row.is-active .message-actions-inline {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.message-actions-inline .action-tiny {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.message-actions-inline .reaction-flyout {
+  top: calc(100% + 6px);
+  right: auto;
+  left: 0;
+}
+.message-scroll.bubbles-layout .message-row.mine .message-actions-inline .reaction-flyout {
+  left: auto;
+  right: 0;
+}
+
+/* 3. Luxury Sealed Glass Gift Capsule Unboxing */
+.gift-unbox-card {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--panel) 94%, #6366f1 6%), var(--panel));
+  border: 1px solid color-mix(in srgb, #818cf8 32%, var(--line));
+}
+.gift-capsule-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 146px;
+  height: 146px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: transform .22s cubic-bezier(.16, 1, .3, 1);
+}
+.gift-capsule-btn:hover { transform: scale(1.07) translateY(-3px); }
+.gift-capsule-aura {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, .42), rgba(14, 165, 233, .14) 55%, transparent 72%);
+  filter: blur(10px);
+  animation: capsule-pulse 2.6s ease-in-out infinite;
+}
+.gift-capsule-ring {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(167, 139, 250, .48);
+  animation: slow-spin 16s linear infinite;
+}
+.gift-capsule-core {
+  position: relative;
+  z-index: 2;
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 16px 28px rgba(79, 70, 229, .42));
+}
+.gift-capsule-svg { width: 100%; height: 100%; overflow: visible; }
+.gift-capsule-lid {
+  transform-origin: 60px 54px;
+  transition: transform .36s cubic-bezier(.2, 1.3, .4, 1);
+}
+.gift-capsule-btn:hover .gift-capsule-lid {
+  transform: translateY(-4px) rotate(-2deg);
+}
+.gift-capsule-btn.is-opening .gift-capsule-lid {
+  transform: translateY(-28px) rotate(-18deg);
+  opacity: .2;
+}
+.gift-capsule-btn.is-opening .gift-capsule-core {
+  animation: gift-shake .42s ease-in-out infinite;
+}
+.gift-capsule-spark {
+  position: absolute;
+  color: #fde047;
+  filter: drop-shadow(0 0 8px rgba(253, 224, 71, .8));
+  animation: spark-float 2.2s ease-in-out infinite;
+}
+.gift-capsule-spark.s1 { top: 14px; right: 16px; }
+.gift-capsule-spark.s2 { bottom: 20px; left: 14px; animation-delay: .8s; }
+@keyframes capsule-pulse {
+  0%, 100% { transform: scale(.96); opacity: .75; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes spark-float {
+  0%, 100% { transform: translateY(0) scale(.92); opacity: .75; }
+  50% { transform: translateY(-5px) scale(1.15); opacity: 1; }
+}

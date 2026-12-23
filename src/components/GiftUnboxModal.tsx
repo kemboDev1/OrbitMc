@@ -18,7 +18,7 @@ interface Particle {
   shape: 'rect' | 'circle' | 'star';
 }
 
-const CONFETTI_COLORS = ['#ff5b2e', '#fbbf24', '#8b5cf6', '#38bdf8', '#10b981', '#f472b6', '#ffffff'];
+const CONFETTI_COLORS = ['#a78bfa', '#38bdf8', '#fbbf24', '#f472b6', '#34d399', '#ffffff'];
 
 export function GiftUnboxModal({
   open,
@@ -51,36 +51,30 @@ export function GiftUnboxModal({
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const resize = () => {
-      canvas.width = canvas.offsetWidth * dpr;
-      canvas.height = canvas.offsetHeight * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
+    canvas.width = canvas.offsetWidth * dpr;
+    canvas.height = canvas.offsetHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const w = canvas.offsetWidth;
     const h = canvas.offsetHeight;
     const particles: Particle[] = [];
-    const burst = (count: number) => {
-      for (let i = 0; i < count; i++) {
-        const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-        const speed = 3 + Math.random() * 8.5;
-        particles.push({
-          x: w / 2,
-          y: h * 0.48,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 1.5,
-          size: 4 + Math.random() * 6,
-          color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-          rotation: Math.random() * Math.PI * 2,
-          vr: (Math.random() - 0.5) * 0.25,
-          life: 1,
-          shape: i % 3 === 0 ? 'circle' : i % 3 === 1 ? 'star' : 'rect',
-        });
-      }
-    };
+    for (let i = 0; i < 96; i++) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+      const speed = 3.2 + Math.random() * 8.2;
+      particles.push({
+        x: w / 2,
+        y: h * 0.46,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.6,
+        size: 3.5 + Math.random() * 5.5,
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        rotation: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.24,
+        life: 1,
+        shape: i % 3 === 0 ? 'circle' : i % 3 === 1 ? 'star' : 'rect',
+      });
+    }
 
-    burst(85);
     let raf = 0;
     const tick = () => {
       ctx.clearRect(0, 0, w, h);
@@ -88,10 +82,10 @@ export function GiftUnboxModal({
         const p = particles[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.22;
-        p.vx *= 0.985;
+        p.vy += 0.2;
+        p.vx *= 0.986;
         p.rotation += p.vr;
-        p.life -= 0.012;
+        p.life -= 0.011;
         if (p.life <= 0 || p.y > h + 20) {
           particles.splice(i, 1);
           continue;
@@ -110,7 +104,7 @@ export function GiftUnboxModal({
           for (let s = 0; s < 5; s++) {
             const a = (s * Math.PI * 2) / 5 - Math.PI / 2;
             const b = a + Math.PI / 5;
-            ctx.lineTo(Math.cos(a) * p.size * 0.65, Math.sin(a) * p.size * 0.65);
+            ctx.lineTo(Math.cos(a) * p.size * 0.72, Math.sin(a) * p.size * 0.72);
             ctx.lineTo(Math.cos(b) * p.size * 0.28, Math.sin(b) * p.size * 0.28);
           }
           ctx.closePath();
@@ -138,7 +132,7 @@ export function GiftUnboxModal({
   const handleOpen = () => {
     if (stage !== 'wrapped') return;
     setStage('opening');
-    window.setTimeout(() => setStage('opened'), 480);
+    window.setTimeout(() => setStage('opened'), 440);
   };
 
   return (
@@ -146,22 +140,60 @@ export function GiftUnboxModal({
       <canvas ref={canvasRef} className="gift-unbox-canvas" aria-hidden="true" />
       <div className={`gift-unbox-card stage-${stage}`} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="gift-unbox-close" onClick={onClose} aria-label={t('closeLabel')}>
-          <X size={18} />
+          <X size={16} />
         </button>
 
         <div className="gift-unbox-stage">
           {stage !== 'opened' ? (
-            <button type="button" className={`gift-box-btn ${stage === 'opening' ? 'is-shaking' : ''}`} onClick={handleOpen} aria-label={t('giftOpenAction')}>
-              <span className="gift-box-lid">
-                <span className="gift-bow-left" />
-                <span className="gift-bow-right" />
-                <span className="gift-ribbon-top" />
+            <button
+              type="button"
+              className={`gift-capsule-btn ${stage === 'opening' ? 'is-opening' : ''}`}
+              onClick={handleOpen}
+              aria-label={t('giftOpenAction')}
+            >
+              <span className="gift-capsule-aura" aria-hidden="true" />
+              <span className="gift-capsule-ring" aria-hidden="true" />
+              <span className="gift-capsule-core">
+                <svg className="gift-capsule-svg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="gc-shell" x1="16" y1="22" x2="104" y2="108" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#4f46e5" />
+                      <stop offset="0.52" stopColor="#7c3aed" />
+                      <stop offset="1" stopColor="#0ea5e9" />
+                    </linearGradient>
+                    <linearGradient id="gc-lid" x1="18" y1="18" x2="102" y2="52" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#818cf8" />
+                      <stop offset="1" stopColor="#6366f1" />
+                    </linearGradient>
+                    <linearGradient id="gc-gold" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#fef08a" />
+                      <stop offset="0.5" stopColor="#f59e0b" />
+                      <stop offset="1" stopColor="#fde047" />
+                    </linearGradient>
+                  </defs>
+                  {/* Base box */}
+                  <rect x="22" y="48" width="76" height="54" rx="14" fill="url(#gc-shell)" />
+                  <rect x="22" y="48" width="76" height="54" rx="14" stroke="#ffffff40" strokeWidth="1.5" />
+                  {/* Inner shadow band */}
+                  <rect x="22" y="48" width="76" height="10" fill="#0f172a33" />
+                  {/* Vertical satin ribbon */}
+                  <rect x="53" y="48" width="14" height="54" fill="url(#gc-gold)" />
+                  {/* Lid group */}
+                  <g className="gift-capsule-lid">
+                    <rect x="16" y="34" width="88" height="20" rx="9" fill="url(#gc-lid)" />
+                    <rect x="16" y="34" width="88" height="20" rx="9" stroke="#ffffff55" strokeWidth="1.5" />
+                    <rect x="53" y="34" width="14" height="20" fill="url(#gc-gold)" />
+                    {/* Bow loops */}
+                    <path d="M60 34C54 18 35 16 37 27C39 34 52 34 60 34Z" fill="url(#gc-gold)" />
+                    <path d="M60 34C66 18 85 16 83 27C81 34 68 34 60 34Z" fill="url(#gc-gold)" />
+                    <circle cx="60" cy="34" r="5" fill="#fff7ed" />
+                  </g>
+                  {/* Specular shine */}
+                  <path d="M32 62C32 58 35 56 39 56" stroke="#ffffff66" strokeWidth="3" strokeLinecap="round" />
+                </svg>
               </span>
-              <span className="gift-box-body">
-                <span className="gift-ribbon-v" />
-                <span className="gift-ribbon-h" />
-                <Gift size={32} strokeWidth={1.8} />
-              </span>
+              <span className="gift-capsule-spark s1" aria-hidden="true"><Sparkles size={13} /></span>
+              <span className="gift-capsule-spark s2" aria-hidden="true"><Sparkles size={11} /></span>
             </button>
           ) : (
             <div className="gift-revealed-art">
@@ -204,7 +236,7 @@ export function GiftUnboxModal({
         <div className="gift-unbox-actions">
           {stage === 'wrapped' ? (
             <button type="button" className="btn btn-primary btn-full" onClick={handleOpen}>
-              <Gift size={16} />
+              <Sparkles size={15} />
               <span>{t('giftOpenAction')}</span>
             </button>
           ) : (

@@ -50,7 +50,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
   const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
-    const openCreator = () => setCreatorOpen(true);
+    const openCreator = () => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }));
     window.addEventListener('sado:market-create', openCreator);
     return () => window.removeEventListener('sado:market-create', openCreator);
   }, []);
@@ -134,7 +134,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
         <button className="btn btn-outline btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'aura' }))}><Icon name="plus" size={14} />{t('buyCredits')}</button>
         <button className="btn btn-outline btn-small" onClick={() => void daily()} disabled={hasCollectedDaily}>{hasCollectedDaily ? t('dailyDone') : t('dailyClaim', { count: aura ? AURA[aura.tier].stipend : 25 })}</button>
         <button className="btn btn-outline btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }))}><Icon name="spark" size={15} />{t('badgeStudio')}</button>
-        <button className="btn btn-primary btn-small" onClick={() => setCreatorOpen(true)}><Icon name="plus" size={15} />{t('makeListing')}</button>
+        <button className="btn btn-primary btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }))}><Icon name="plus" size={15} />{t('makeListing')}</button>
       </div>
     </div>
     <p className="local-feature-note">{workerOnly ? t('workerModeNote') : t(user.serverBacked ? 'marketLiveNotice' : 'marketLocalNotice')}</p>
@@ -173,7 +173,7 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
         <button className="icon-btn bag-button" title={t('bag')} aria-label={t('bag')} onClick={() => setBagOpen(true)}><Icon name="grid" size={17} />{owned.length > 0 && <span className="bag-count">{owned.length}</span>}</button>
       </div>
     </div>
-    {kind === 'all' && !query && <div className="market-banner"><div className="market-banner-copy"><span className="banner-kicker">{t('marketBannerKicker')}</span><h2>{t('marketBannerTitle')}</h2><p>{t('marketBannerText')}</p><div className="banner-cta-row"><button className="btn btn-primary" onClick={() => setCreatorOpen(true)}><Icon name="palette" size={15} />{t('makeListing')}</button><button className="btn btn-outline" onClick={() => { setBadgeStudioInitialId(undefined); setBadgeStudioOpen(true); }}><Icon name="spark" size={15} />{t('badgeStudio')}</button></div></div><div className="banner-badge-stage" aria-hidden="true"><span className="banner-badge-glow"/><span className="banner-badge-orbit"/><span className="banner-badge-chip"><Sparkles size={40} strokeWidth={1.7} /></span><span className="banner-badge-dot banner-badge-dot-one"/><span className="banner-badge-dot banner-badge-dot-two"/></div></div>}
+    {kind === 'all' && !query && <div className="market-banner"><div className="market-banner-copy"><span className="banner-kicker">{t('marketBannerKicker')}</span><h2>{t('marketBannerTitle')}</h2><p>{t('marketBannerText')}</p><div className="banner-cta-row"><button className="btn btn-primary" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }))}><Icon name="palette" size={15} />{t('studioPlatform')}</button></div></div><div className="banner-badge-stage" aria-hidden="true"><span className="banner-badge-glow"/><span className="banner-badge-orbit"/><span className="banner-badge-chip"><Sparkles size={40} strokeWidth={1.7} /></span><span className="banner-badge-dot banner-badge-dot-one"/><span className="banner-badge-dot banner-badge-dot-two"/></div></div>}
     <div className="market-section-title"><h2>{kind === 'owned' ? t('bag') : kind === 'made' ? t('yourShop') : sort === 'featured' ? t('featured') : t(sort === 'latest' ? 'latest' : sort === 'popular' ? 'popular' : 'allItems')}</h2><span>{filtered.length.toLocaleString(lang)} {t('allItems').toLowerCase()}</span></div>
     {filtered.length ? <div className="product-grid">{filtered.map((l, index) => {
       const seller = db.users[l.sellerId];
@@ -230,14 +230,14 @@ export function BazaarPage({ db, user }: { db: DB; user: User }) {
             {isOwned ? <button className={`btn ${isInUse ? 'btn-secondary' : 'btn-outline'} btn-small`} onClick={() => useItem(l)}>{isInUse ? t('equipped') : t('equip')}</button> : <button className="btn btn-primary btn-small" onClick={() => buy(l)}><Icon name="spark" size={14} />{l.price} {t('sparks')}</button>}
             <button type="button" className={`icon-btn fav-action ${favIds.includes(l.id) ? 'is-fav' : ''}`} title={t('favorites')} aria-label={t('favorites')} onClick={() => void toggleFavorite(l)}><Heart size={15} fill={favIds.includes(l.id) ? 'currentColor' : 'none'} /></button>
             <button type="button" className="icon-btn gift-action" title={t('sendGift')} aria-label={t('sendGift')} onClick={() => setGiftItem(l)}><Icon name="gift" size={15} /></button>
-            {(l.sellerId === user.id || isAdmin) && l.kind === 'badge' && <button className="icon-btn" title={t('editBadge')} aria-label={t('editBadge')} onClick={() => { setBadgeStudioInitialId(l.id); setBadgeStudioOpen(true); }}><Icon name="palette" size={14} /></button>}
+            {(l.sellerId === user.id || isAdmin) && l.kind === 'badge' && <button className="icon-btn" title={t('editBadge')} aria-label={t('editBadge')} onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }))}><Icon name="palette" size={14} /></button>}
             {(l.sellerId === user.id || isAdmin) && <button className="icon-btn danger-ghost" title={t('removeListing')} aria-label={t('removeListing')} onClick={() => setRemoveItem(l)}><Icon name="trash" size={14} /></button>}
           </div>
         </div>
       </article>;
-    })}</div> : <div className="inline-empty market-empty"><div className="empty-mark"><Icon name="market" size={20} /></div><p>{kind === 'owned' ? t('bagEmpty') : t('noResults')}</p>{kind === 'made' && <button className="btn btn-secondary btn-small" onClick={() => setCreatorOpen(true)}>{t('makeListing')}</button>}</div>}
+    })}</div> : <div className="inline-empty market-empty"><div className="empty-mark"><Icon name="market" size={20} /></div><p>{kind === 'owned' ? t('bagEmpty') : t('noResults')}</p>{kind === 'made' && <button className="btn btn-secondary btn-small" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }))}>{t('makeListing')}</button>}</div>}
 
-    <div className="market-maker-callout"><div><span className="eyebrow">{t('makerTitle')}</span><h2>{t('creatorTitle')}</h2><p>{t('marketSub')}</p></div><button className="btn btn-primary" onClick={() => setCreatorOpen(true)}><Icon name="plus" size={16} />{t('makeListing')}</button></div>
+    <div className="market-maker-callout"><div><span className="eyebrow">{t('makerTitle')}</span><h2>{t('creatorTitle')}</h2><p>{t('marketSub')}</p></div><button className="btn btn-primary" onClick={() => window.dispatchEvent(new CustomEvent('orbit:nav', { detail: 'studio' }))}><Icon name="plus" size={16} />{t('makeListing')}</button></div>
 
     <CreatorModal open={creatorOpen} onClose={() => setCreatorOpen(false)} user={user} />
     <BagModal open={bagOpen} onClose={() => setBagOpen(false)} items={owned} user={user} onUse={useItem} />

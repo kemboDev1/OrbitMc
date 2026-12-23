@@ -329,7 +329,7 @@ export default function App() {
     </button>
   );
 
-  return <div className={`app-shell ${pref.density === 'compact' ? 'density-compact' : ''} ${mobileListOpen ? 'mobile-list-open' : ''}`} data-color-theme={marketTheme ? (marketTheme.dark ? 'dark' : 'light') : undefined} style={appStyle}>
+  return <div className={`app-shell ${pref.density === 'compact' ? 'density-compact' : ''} ${mobileListOpen ? 'mobile-list-open' : ''} ${view === 'studio' ? 'is-studio-fullscreen' : ''}`} data-color-theme={marketTheme ? (marketTheme.dark ? 'dark' : 'light') : undefined} style={appStyle}>
     {restoreError && <div className="restore-notice" role="alert">{restoreError}</div>}
     <aside className="icon-rail">
       <button className="rail-logo" aria-label={t('brand')} title={t('brand')} onClick={() => toView('chats')}><BrandMark /></button>
